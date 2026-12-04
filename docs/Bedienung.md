@@ -226,7 +226,15 @@ Musik sortiert\
 
 Jedes Genre aus den Tags bekommt einen eigenen Ordner, auch seltene wie „Synth-Pop“. Wer weniger, größere Ordner will, lässt vorher Schritt 2 mit **Genres vereinheitlichen** laufen. Dann wird zum Beispiel Rap zu Hip-Hop und Funk zu R&B.
 
-**Dateiname:** Du wählst ihn aus der Liste oder tippst ihn selbst:
+**Dateiname:** Du baust ihn aus Bausteinen zusammen, ganz ohne Platzhalter zu tippen:
+
+1. Unter dem Namensfeld stehen die **Bausteine**: Titel, Interpret, Jahr, Album, Track, Genre und weitere.
+2. Zieh die Bausteine mit der Maus in das weiße Feld darüber, in der Reihenfolge, die der Name haben soll. Ein Klick auf einen Baustein hängt ihn hinten an. Für `Kiss - 1986 - Prince.mp3` nimmst du **Titel**, **Jahr**, **Interpret**.
+3. Im weißen Feld lassen sich die Bausteine verschieben. Ein blauer Strich zeigt, wo der Baustein landet.
+4. Ein Baustein fällt mit dem **×** weg oder wenn du ihn aus dem Feld herausziehst.
+5. Zwischen zwei Bausteinen steht ein kleines Feld mit dem Trennzeichen, Standard ist ` - `. Du kannst es ändern, etwa in ` (`, ein `/` geht nicht, denn das würde einen Ordner anlegen.
+
+Darunter siehst du sofort ein Beispiel mit dem fertigen Namen. Wer lieber tippt, wählt den Namen aus der Liste darüber oder schreibt ihn selbst mit diesen Platzhaltern. Die Bausteine passen sich dann an:
 
 | Platzhalter | Inhalt | Wenn er fehlt |
 |---|---|---|
@@ -271,7 +279,7 @@ Gut zu wissen:
 
 Ein eigenes Werkzeug, unabhängig von den drei Schritten. Du kannst es jederzeit auf jeden Ordner anwenden, vorher, nachher oder ganz ohne Sammlung. Es steht links unten unter **Nach MP3 umwandeln**.
 
-**Was umgewandelt wird:** FLAC, M4A, AAC, WAV, AIFF, OGG, Opus, WMA, APE, WavPack und weitere Audioformate. MP3-Dateien bleiben, wie sie sind.
+**Was umgewandelt wird:** jede Datei mit Ton, die kein Video ist, egal welches Format oder welche Endung: FLAC, M4A, AAC, WAV, AIFF, OGG, Opus, WMA, APE, WavPack und alles andere, was ffmpeg lesen kann. Auch Dateien mit unbekannter Endung werden geprüft. MP3-Dateien bleiben, wie sie sind. Bilder, Texte, Playlisten und Archive werden gar nicht erst geprüft, und eine unbekannte Datei ohne Ton taucht nicht im Bericht auf.
 
 **Videos bleiben liegen.** Vor dem Umwandeln prüft das Programm jede Datei mit ffprobe:
 

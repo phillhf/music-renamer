@@ -116,6 +116,59 @@ class Navigation(unittest.TestCase):
         self.app.file_name.set("{kaputt}")
         self.assertIn("ungültig", self.app.example.get())
 
+    def test_name_builder_follows_and_writes_the_file_name(self):
+        builder = self.app.name_builder
+        self.app.file_name.set("")
+        self.app.update()
+        self.assertEqual(builder.chips, [])
+        # Songname, Jahr, Interpret wie gewünscht anklicken
+        for field in ("title", "year", "artist"):
+            builder.add(field)
+        self.assertEqual(self.app.file_name.get(), "{title} - {year} - {artist}")
+        self.assertEqual(len(builder.chips), 3)
+        self.assertIn("Kiss - 1986 - Prince.mp3", self.app.example.get())
+        builder.move(2, 0)
+        self.assertEqual(self.app.file_name.get(), "{artist} - {title} - {year}")
+        builder.texts[2].set(" (")
+        builder.texts[3].set(")")
+        self.assertEqual(self.app.file_name.get(), "{artist} - {title} ({year})")
+        self.assertIn("Prince - Kiss (1986).mp3", self.app.example.get())
+        builder._remove(0)
+        self.assertEqual(self.app.file_name.get(), "{title} ({year})")
+        # Ein Schrägstrich im Trennzeichen würde einen Ordner anlegen
+        builder.texts[1].set(" / ")
+        self.assertEqual(self.app.file_name.get(), "{title} - {year})")
+        # Getippte oder gewählte Muster erscheinen als Bausteine
+        self.app.file_name.set(gui.NAME_PATTERNS[2])
+        self.app.update()
+        self.assertEqual(len(builder.chips), 4)
+
+    def test_name_builder_drag_and_drop(self):
+        builder = self.app.name_builder
+        self.app._go("umbenennen")
+        self.app.file_name.set("{artist} - {title}")
+        self.app.update()
+
+        def drag(source, x, y):
+            builder._press(SimpleNamespace(x_root=0, y_root=0), source)
+            builder._motion(SimpleNamespace(x_root=x, y_root=y))
+            builder._release(SimpleNamespace(x_root=x, y_root=y))
+            self.app.update()
+
+        left = builder.chips[0].winfo_rootx() + 2
+        middle_y = builder.row.winfo_rooty() + builder.row.winfo_height() // 2
+        drag(("palette", "year"), left, middle_y)
+        self.assertEqual(self.app.file_name.get(), "{year} - {artist} - {title}")
+        right = builder.chips[-1].winfo_rootx() + builder.chips[-1].winfo_width() + 5
+        drag(("name", 0), right, middle_y)
+        self.assertEqual(self.app.file_name.get(), "{artist} - {title} - {year}")
+        drag(("name", 0), right, middle_y + 200)  # aus dem Namen herausgezogen
+        self.assertEqual(self.app.file_name.get(), "{title} - {year}")
+        # Ein Klick ohne Ziehen hängt den Baustein hinten an
+        builder._press(SimpleNamespace(x_root=5, y_root=5), ("palette", "genre"))
+        builder._release(SimpleNamespace(x_root=5, y_root=5))
+        self.assertEqual(self.app.file_name.get(), "{title} - {year} - {genre}")
+
     def test_folders_are_optional_and_build_the_pattern(self):
         self.assertEqual(self.app._pattern(), "{artist} - {title}")
         self.set_levels("Zeitraum", "Genre")

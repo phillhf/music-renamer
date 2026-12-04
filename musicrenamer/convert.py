@@ -20,10 +20,17 @@ from .library import ORIGINALS  # auch die Sammlung lässt diesen Ordner aus
 from .tags import FIELDS, OPENERS, open_audio, read_cover, read_tags
 from .tags import _write_id3 as write_id3
 
-# Alles, was Ton enthalten kann; Videoformate gehören dazu, damit sie geprüft und gemeldet werden
+# Bekannte Ton- und Videoformate; sie stehen immer im Bericht, auch wenn sie liegen bleiben.
+# Geprüft wird aber jede Datei außer MP3 und SKIPPED: Was Ton hat und kein Video ist, wird umgewandelt.
 CANDIDATES = (".flac", ".m4a", ".m4b", ".mp4", ".aac", ".ogg", ".oga", ".opus", ".wav", ".wma", ".aif",
               ".aiff", ".ape", ".wv", ".mka", ".webm", ".mkv", ".mov", ".avi", ".3gp", ".amr", ".ac3",
               ".mpc", ".tta", ".dsf", ".mp2", ".wmv", ".flv")
+# Sicher kein Ton: Bilder, Texte, Playlisten, Dokumente, Archive, Programme
+SKIPPED = (".mp3", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ico", ".heic", ".svg",
+           ".txt", ".nfo", ".log", ".cue", ".m3u", ".m3u8", ".pls", ".xspf", ".wpl", ".sfv", ".md5", ".ffp",
+           ".ini", ".db", ".json", ".xml", ".csv", ".html", ".htm", ".url", ".lnk", ".pdf", ".doc", ".docx",
+           ".rtf", ".lrc", ".zip", ".rar", ".7z", ".tar", ".gz", ".iso", ".exe", ".dll", ".bat", ".sh", ".py",
+           ".teil", ".tmp", ".part", ".ds_store")
 IMAGE_CODECS = {"mjpeg", "png", "bmp", "gif", "webp", "tiff", "jpegls"}
 QUALITIES = {"v0": ["-q:a", "0"], "320": ["-b:a", "320k"], "256": ["-b:a", "256k"], "192": ["-b:a", "192k"]}
 MAX_DURATION_GAP = 1.5  # Sekunden; mehr Abweichung heißt, die Umwandlung ist abgebrochen
@@ -90,10 +97,16 @@ def find_candidates(paths):
             for folder, subdirs, names in os.walk(path):
                 job.detail(t("Ordner: {path}", path=folder))
                 subdirs[:] = [d for d in subdirs if d != ORIGINALS]
-                found += [os.path.join(folder, n) for n in sorted(names) if n.lower().endswith(CANDIDATES)]
-        elif path.lower().endswith(CANDIDATES):
+                found += [os.path.join(folder, n) for n in sorted(names) if worth_probing(n)]
+        elif worth_probing(path):
             found.append(path)
     return list(dict.fromkeys(found))
+
+
+def worth_probing(name):
+    """Jede Datei außer MP3 und sicher tonlosen Dateien; auch unbekannte Endungen werden geprüft."""
+    base = os.path.basename(name).lower()
+    return not (base.startswith(".") or base.endswith(SKIPPED))
 
 
 def target_for(path):
@@ -113,6 +126,8 @@ def check(paths, ffprobe):
                    "defekt": t("nicht lesbar, bleibt liegen"), "vorhanden": t("MP3 gibt es schon, bleibt liegen")}[info["kind"]]
         details = info.get("reason") or f"{info['codec']}, {round(info['duration'])} s" + (", Cover" if info.get("cover") else "")
         job.detail(f"{verdict} ({details})", sub=True)
+        if info["kind"] in ("stumm", "defekt") and not path.lower().endswith(CANDIDATES):
+            continue  # unbekannte Datei ohne Ton, etwa ein Dokument: gehört nicht in den Bericht
         rows.append({"Datei": path, "Format": info.get("codec", ""), "Prüfung": verdict, "Hinweis": info.get("reason", ""),
                      "Sekunden": round(info.get("duration") or 0)})
         if info["kind"] == "audio":

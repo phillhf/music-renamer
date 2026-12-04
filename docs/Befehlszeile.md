@@ -341,7 +341,7 @@ Bericht: `umbenennen-vorschau.csv`.
 
 ## umwandeln
 
-Wandelt Audiodateien nach MP3 um. Vorher prüft ffprobe jede Datei: Hat sie ein bewegtes Bild, ist sie ein Video und bleibt liegen. Ein eingebettetes Cover zählt nicht als Video. Der Befehl hängt nicht an einer Sammlung.
+Wandelt jede Audiodatei nach MP3 um, egal welches Format oder welche Endung. Vorher prüft ffprobe jede Datei außer MP3, Bildern, Texten, Playlisten und Archiven: Hat sie ein bewegtes Bild, ist sie ein Video und bleibt liegen. Hat sie keinen Ton, bleibt sie ebenfalls liegen. Ein eingebettetes Cover zählt nicht als Video. Der Befehl hängt nicht an einer Sammlung.
 
 ```bash
 music-renamer-cli umwandeln ORDNER oder DATEIEN [--apply] [--qualitaet v0|320|256|192] [--originale-behalten]

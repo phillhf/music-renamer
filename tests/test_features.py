@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_musicrenamer import Base, make_mp3
 
-from musicrenamer import albums, cli, fingerprint, genres, journal, library, lookup, tags
+from musicrenamer import albums, cli, fingerprint, genres, journal, library, lookup, name_builder, tags
 from musicrenamer.dupes import find_duplicates
 from musicrenamer.job import Cancelled, job
 
@@ -756,3 +756,40 @@ class GenreMerging(Base):
         self.assertEqual(genres.load_rules(cli.APP_DIR), {"dubstep": "Techno", "house": "Techno"})
         journal.undo_last(cli.DATA_DIR)
         self.assertEqual(cli.genre_counts(self.tracks()), {"Dubstep": 1, "House": 2, "Rock": 1, "": 1})
+
+
+class NameBlocks(unittest.TestCase):
+    """Bausteine für den Dateinamen: Zerlegen, Einfügen, Entfernen, Verschieben."""
+
+    def test_split_and_join_keep_every_character(self):
+        for pattern in ("{artist} - {title}", "{title} ({year})", "[{track}] {title}", "{title}", "", "fest"):
+            self.assertEqual(name_builder.join_pattern(*name_builder.split_pattern(pattern)), pattern)
+        self.assertEqual(name_builder.split_pattern("{title} ({year})"), (["title", "year"], ["", " (", ")"]))
+
+    def test_insert_adds_a_separator_between_neighbours(self):
+        parts = name_builder.split_pattern("")
+        parts = name_builder.insert_field(*parts, 0, "title")
+        self.assertEqual(name_builder.join_pattern(*parts), "{title}")
+        parts = name_builder.insert_field(*parts, 1, "year")
+        parts = name_builder.insert_field(*parts, 2, "artist")
+        self.assertEqual(name_builder.join_pattern(*parts), "{title} - {year} - {artist}")
+        parts = name_builder.insert_field(*name_builder.split_pattern("[{track}] {title}"), 0, "artist")
+        self.assertEqual(name_builder.join_pattern(*parts), "[{artist} - {track}] {title}")
+
+    def test_remove_takes_its_separator_along(self):
+        parts = name_builder.split_pattern("{title} - {year} ({artist})")
+        self.assertEqual(name_builder.join_pattern(*name_builder.remove_field(*parts, 0)), "{year} ({artist})")
+        self.assertEqual(name_builder.join_pattern(*name_builder.remove_field(*parts, 2)), "{title} - {year})")
+        self.assertEqual(name_builder.join_pattern(*name_builder.remove_field(["title"], ["(", ")"], 0)), "()")
+
+    def test_move_keeps_separators_in_place(self):
+        parts = name_builder.split_pattern("{artist} - {title} ({year})")
+        self.assertEqual(name_builder.join_pattern(*name_builder.move_field(*parts, 2, 0)), "{year} - {artist} ({title})")
+        self.assertEqual(name_builder.join_pattern(*name_builder.move_field(*parts, 0, 3)), "{title} - {year} ({artist})")
+        self.assertEqual(name_builder.join_pattern(*name_builder.move_field(*parts, 1, 1)), "{artist} - {title} ({year})")
+
+    def test_every_offered_block_has_a_label(self):
+        from musicrenamer import gui
+        self.assertEqual(set(gui.NAME_FIELDS), set(cli.PLACEHOLDERS))
+        for field in gui.NAME_FIELDS:
+            self.assertNotIn("{", name_builder.field_label(field))

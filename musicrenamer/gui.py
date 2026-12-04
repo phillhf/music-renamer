@@ -18,6 +18,7 @@ from tkinterdnd2 import DND_FILES, TkinterDnD
 from . import __version__, cli, convert, i18n, journal, livelog, system, updater
 from .editor import TagEditor
 from .genre_window import GenreWindow
+from .name_builder import NameBuilder
 from .i18n import progress_line, t
 from .job import Cancelled, job
 from .lookup import LEVELS, parse_accuracy
@@ -30,6 +31,9 @@ CONVERT = "umwandeln"
 QUALITY_LABELS = {"Beste Qualität, variable Bitrate (V0, etwa 245 kbit/s)": "v0", "320 kbit/s": "320",
                   "256 kbit/s": "256", "192 kbit/s, kleinere Dateien": "192"}
 NAME_PATTERNS = ("{artist} - {title}", "{track} - {title}", "{artist} - {album} - {track} - {title}", "{title}")
+# Reihenfolge der Bausteine im Baukasten für den Dateinamen
+NAME_FIELDS = ("title", "artist", "year", "album", "track", "genre",
+               "albumartist", "disc", "label", "jahrzehnt", "zeitraum", "buchstabe")
 FOLDER_DEPTH = 4
 NO_FOLDER = "–"
 LIVE_PROGRESS_GAP = 10  # Sekunden zwischen zwei Standmeldungen im Live-Fenster
@@ -364,11 +368,13 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         ttk.Label(form, text=t("Dateiname:")).grid(row=5, column=0, sticky="w", padx=(0, 8), pady=(8, 3))
         ttk.Combobox(form, textvariable=self.file_name, values=NAME_PATTERNS).grid(
             row=5, column=1, columnspan=2, sticky="ew", pady=(8, 3))
-        ttk.Label(form, text=t("Platzhalter: {fields}", fields=" ".join(f"{{{f}}}" for f in cli.PLACEHOLDERS)),
-                  style="Info.TLabel", wraplength=620, justify="left").grid(row=6, column=1, columnspan=2, sticky="w")
+        self.name_builder = NameBuilder(form, self.file_name, NAME_FIELDS)
+        self.name_builder.grid(row=6, column=1, columnspan=2, sticky="ew", pady=(4, 0))
+        ttk.Label(form, text=t("Zieh die Bausteine in der Reihenfolge nach oben, in der der Name entstehen soll, oder klick sie an. Oben lassen sie sich verschieben, mit × oder durch Herausziehen fallen sie weg. Die Felder zwischen den Bausteinen sind die Trennzeichen."),
+                  style="Info.TLabel", wraplength=620, justify="left").grid(row=7, column=1, columnspan=2, sticky="w", pady=(4, 0))
         self.example = tk.StringVar()
         ttk.Label(form, textvariable=self.example, style="Info.TLabel").grid(
-            row=7, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            row=8, column=0, columnspan=3, sticky="w", pady=(6, 0))
         for variable in (self.file_name, *self.levels, self.period_years, self.target_folder, self.folder):
             variable.trace_add("write", self._update_example)
         self._update_example()

@@ -54,14 +54,16 @@ class Detection(unittest.TestCase):
 
     def test_candidates_skip_mp3_and_originals(self):
         with tempfile.TemporaryDirectory() as root:
-            for name in ("a.flac", "b.mp3", "c.mp4", "d.txt", os.path.join(convert.ORIGINALS, "e.flac")):
+            for name in ("a.flac", "b.mp3", "c.mp4", "d.txt", "f.xyz", "g.JPG", "H.MP3", ".versteckt",
+                         os.path.join(convert.ORIGINALS, "e.flac")):
                 os.makedirs(os.path.dirname(os.path.join(root, name)), exist_ok=True)
                 open(os.path.join(root, name), "wb").close()
             found = [os.path.basename(p) for p in convert.find_candidates([root])]
-            self.assertEqual(found, ["a.flac", "c.mp4"])
+            # Unbekannte Endungen werden auch geprüft, ob Ton drin ist
+            self.assertEqual(found, ["a.flac", "c.mp4", "f.xyz"])
             # Die Sammlung liest den Ordner der Originale auch nicht mehr
             self.assertEqual(sorted(os.path.basename(p) for p in library.find_audio(root)),
-                             ["a.flac", "b.mp3", "c.mp4"])
+                             ["H.MP3", "a.flac", "b.mp3", "c.mp4"])
 
     def test_undo_brings_original_back_and_removes_mp3(self):
         with tempfile.TemporaryDirectory() as root:
@@ -112,13 +114,17 @@ class RealConversion(unittest.TestCase):
         m4a = self.make("talk.m4a", "-c:a", "aac", "-b:a", "128k")
         film = self.make("film.mp4", "-c:v", "libx264", "-c:a", "aac", "-shortest", video=True)
         wav = self.make("raw.wav")
+        # Jede Audiodatei, egal welche Endung; eine unbekannte Datei ohne Ton taucht nicht auf
+        rare = self.make("seltsam.dat", "-f", "wav")
+        with open(os.path.join(self.root, "notizen.abc"), "w") as other:
+            other.write("kein Ton")
         preview = self.run_convert(False)
-        self.assertIn("Umwandeln: 3", preview)
+        self.assertIn("Geprüft: 5 Dateien. Umwandeln: 4", preview)
         self.assertIn("Videos, die liegen bleiben: 1", preview)
         self.assertFalse(os.path.exists(convert.target_for(flac)))
 
         self.run_convert(True)
-        for source in (flac, m4a, wav):
+        for source in (flac, m4a, wav, rare):
             mp3 = convert.target_for(source)
             self.assertTrue(os.path.exists(mp3), mp3)
             self.assertFalse(os.path.exists(source))
@@ -133,7 +139,7 @@ class RealConversion(unittest.TestCase):
         self.assertEqual(tags.read_cover(audio), COVER)
 
         journal.undo_last(cli.DATA_DIR)
-        for source in (flac, m4a, wav):
+        for source in (flac, m4a, wav, rare):
             self.assertTrue(os.path.exists(source))
             self.assertFalse(os.path.exists(convert.target_for(source)))
 
