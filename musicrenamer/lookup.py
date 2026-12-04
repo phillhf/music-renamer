@@ -7,8 +7,10 @@ pausiert der Lauf und macht von selbst weiter, sobald sie wieder steht.
 import http.client
 import json
 import os
+import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -33,6 +35,12 @@ MAX_RELEASES = 40
 RETRIES = 4
 RETRY_CODES = (429, 500, 502, 503, 504)
 PAUSE_STEP = 30
+# MusicBrainz meldet sich oft mit 503 "server is currently busy" und Retry-After: 1, auch bei
+# erlaubtem Tempo. Das ist kein Netzausfall: kurz warten wie verlangt und erneut fragen.
+BUSY_CODES = (429, 503)
+BUSY_RETRIES = 30          # so oft hintereinander, danach gilt der Dienst als ausgefallen
+BUSY_RETRIES_OPTIONAL = 5  # Cover und Songtexte sollen den Lauf nicht lange aufhalten
+BUSY_MAX_WAIT = 30
 SKIP_SECONDS = 600
 # Mindestwert der Klangerkennung je Stufe
 LEVELS = {"streng": 0.95, "normal": 0.85, "locker": 0.70}
@@ -99,7 +107,7 @@ def _fetch(url, min_interval, data=None, headers=None, check=None, optional=Fals
     host = urllib.parse.urlparse(url).netloc
     if optional and time.monotonic() < _skip_until.get(host, 0):
         raise ConnectionError(f"Keine Antwort von {host}")
-    failures, paused = 0, None
+    failures, busy, paused = 0, 0, None
     while True:
         wait = _last_call.get(host, 0) + min_interval - time.monotonic()
         if wait > 0:
@@ -120,6 +128,14 @@ def _fetch(url, min_interval, data=None, headers=None, check=None, optional=Fals
             if exc.code == 404:
                 _report_back(host, paused)
                 return None
+            if exc.code in BUSY_CODES and busy < (BUSY_RETRIES_OPTIONAL if optional else BUSY_RETRIES):
+                busy += 1
+                delay = _retry_after(exc, min_interval)
+                job.detail(t("{host} ist gerade ausgelastet (HTTP {code}), neuer Versuch in {seconds} s",
+                             host=host, code=exc.code, seconds=f"{delay:.1f}"), sub=True)
+                job.wait(delay)
+                continue
+            reason = f"HTTP {exc.code}"
             if exc.code not in RETRY_CODES:
                 detail = _service_message(exc)
                 if detail:
@@ -128,11 +144,12 @@ def _fetch(url, min_interval, data=None, headers=None, check=None, optional=Fals
                     raise ConnectionError(f"{host}: {exc}") from exc
                 raise
         # Abgerissene Antworten kommen nicht als URLError, eine WLAN-Anmeldeseite als gültige Antwort
-        except (OSError, http.client.HTTPException, ValueError):
-            pass
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            reason = _reason(exc)
         failures += 1
         if failures < RETRIES:
-            job.detail(t("keine Antwort von {host}, neuer Versuch in {seconds} s", host=host, seconds=2 ** failures), sub=True)
+            job.detail(t("keine Antwort von {host} ({reason}), neuer Versuch in {seconds} s",
+                         host=host, reason=reason, seconds=2 ** failures), sub=True)
             job.wait(2 ** failures)
             continue
         if optional and not paused and _online():
@@ -144,6 +161,30 @@ def _fetch(url, min_interval, data=None, headers=None, check=None, optional=Fals
             print(t("Achtung: keine Verbindung zu {host}. Pausiert, es geht von selbst weiter, sobald sie wieder steht.", host=host))
         job.notice(t("Pausiert, keine Verbindung zu {host} seit {time}", host=host, time=format_duration(time.monotonic() - paused)))
         job.wait(PAUSE_STEP)
+
+
+def _retry_after(exc, min_interval):
+    """Wartezeit nach "ausgelastet": was der Dienst verlangt, etwas gestreut, damit nicht alle zugleich fragen."""
+    try:
+        asked = float(exc.headers.get("Retry-After") or 0)
+    except (AttributeError, TypeError, ValueError):
+        asked = 0
+    return min(max(asked, min_interval, 1.0), BUSY_MAX_WAIT) + random.uniform(0, 0.5)
+
+
+def _reason(exc):
+    """Kurzer Grund für das Live-Fenster, damit man sieht, was wirklich schiefging."""
+    if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in str(exc):
+        return t("Zeitüberschreitung")
+    if isinstance(exc, ValueError):
+        return t("unerwartete Antwort")
+    if isinstance(exc, urllib.error.URLError):
+        exc = exc.reason if isinstance(exc.reason, Exception) else exc
+    if isinstance(exc, socket.gaierror):
+        return t("Name nicht auflösbar")
+    if isinstance(exc, (ConnectionError, http.client.HTTPException)):
+        return t("Verbindung abgerissen")
+    return f"{type(exc).__name__}: {exc}"[:80]
 
 
 def _describe(url):

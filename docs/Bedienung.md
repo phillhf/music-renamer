@@ -353,6 +353,10 @@ MusicBrainz erlaubt eine Anfrage pro Sekunde, und eine Datei braucht oft mehrere
 3. Alle 30 Sekunden prüft das Programm erneut, ohne Zeitlimit.
 4. Steht die Verbindung wieder, läuft es von selbst weiter. Du musst nichts tun.
 
+Im Live-Fenster steht bei jedem Fehlversuch der Grund, etwa „Zeitüberschreitung“ oder „Verbindung abgerissen“.
+
+**Wenn MusicBrainz ausgelastet ist:** Der Server antwortet oft „ausgelastet“ (HTTP 503), auch wenn deine Verbindung in Ordnung ist. Das ist keine Störung. Das Programm wartet dann so lange, wie MusicBrainz es verlangt, meist eine Sekunde, und fragt erneut. Im Live-Fenster steht dann „musicbrainz.org ist gerade ausgelastet“. Erst wenn der Server 30-mal hintereinander so antwortet, gilt er als nicht erreichbar.
+
 Fällt nur ein Zusatzdienst für Cover, Songtexte, Genres oder Discogs aus, läuft alles weiter, und dieser Dienst wird 10 Minuten ausgelassen. Fehlende Cover und Songtexte holt ein erneuter Lauf nach.
 
 **Von vorn beginnen:** Ein neuer Start nutzt die gespeicherten Treffer. War ein Lauf fehlerhaft, etwa mit einem falschen Key, klickst du unten auf **Neu anfangen**. Danach sucht das Programm alles neu. Das dauert wieder so lange wie beim ersten Mal.

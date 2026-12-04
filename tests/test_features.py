@@ -321,6 +321,37 @@ class Connection(unittest.TestCase):
         with self.answers(*broken, io.BytesIO(b"{}")), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(lookup._get(self.URL, 0), {})
 
+    def busy(self, code=503, after="1"):
+        return urllib.error.HTTPError(self.URL, code, "Service Unavailable", {"Retry-After": after},
+                                      io.BytesIO(b'{"error": "The MusicBrainz web server is currently busy."}'))
+
+    def test_busy_server_is_asked_again_after_its_own_wait(self):
+        with self.answers(*[self.busy()] * 10, self.busy(429, "3"), io.BytesIO(b"ok")), \
+                mock.patch.object(lookup.time, "sleep"), contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual(lookup._fetch(self.URL, 1.1), b"ok")
+        # Keine Pause und keine Warnung, nur kurz warten wie verlangt
+        self.assertEqual(log.getvalue(), "")
+        waits = [c.args[0] for c in self.wait.call_args_list]
+        self.assertEqual(len(waits), 11)
+        self.assertTrue(all(1.1 <= w <= 1.6 for w in waits[:10]), waits)
+        self.assertTrue(3 <= waits[10] <= 3.5, waits)
+
+    def test_endlessly_busy_server_counts_as_outage(self):
+        with self.answers(*[self.busy()] * (lookup.BUSY_RETRIES + lookup.RETRIES), io.BytesIO(b"ok")), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual(lookup._fetch(self.URL, 0), b"ok")
+        self.assertIn("Pausiert", log.getvalue())
+
+    def test_reason_is_shown_in_live_window(self):
+        lines = []
+        job.detail_listener = lines.append
+        self.addCleanup(setattr, job, "detail_listener", None)
+        with self.answers(TimeoutError("timed out"), urllib.error.URLError(ConnectionResetError("x")), io.BytesIO(b"ok")):
+            lookup._fetch(self.URL, 0)
+        text = "\n".join(lines)
+        self.assertIn("Zeitüberschreitung", text)
+        self.assertIn("Verbindung abgerissen", text)
+
     def test_wifi_login_page_is_no_answer(self):
         with self.answers(io.BytesIO(b"<html>Anmelden</html>"), io.BytesIO(b'{"a": 1}')):
             self.assertEqual(lookup._get(self.URL, 0), {"a": 1})
