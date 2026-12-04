@@ -28,6 +28,7 @@ SETTINGS_PATH = os.path.join(cli.APP_DIR, "einstellungen.json")
 STEPS = ("dubletten", "tags", "umbenennen")
 QUICK = "schnell"
 CONVERT = "umwandeln"
+LOG_MIN_HEIGHT = 90  # Pixel; Meldungen wie „nichts gefunden“ stehen nur dort
 QUALITY_LABELS = {"Beste Qualität, variable Bitrate (V0, etwa 245 kbit/s)": "v0", "320 kbit/s": "320",
                   "256 kbit/s": "256", "192 kbit/s, kleinere Dateien": "192"}
 NAME_PATTERNS = ("{artist} - {title}", "{track} - {title}", "{artist} - {album} - {track} - {title}", "{title}")
@@ -169,6 +170,7 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         self.running_step = None
         self.review_cancelled = False
         self._build()
+        self._fit_window()
         self.folder.trace_add("write", self._refresh_nav)
         self._enable_drop()
         job.listener = lambda *values: self.events.put(("progress", values))
@@ -179,6 +181,14 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         self.drain_id = self.after(100, self._drain_events)
         if auto_update_check:
             self._run_background(self._check_update, quiet=True)
+
+    def _fit_window(self):
+        """Macht das Fenster so groß, dass alles samt Protokoll sichtbar ist (macOS braucht mehr Platz)."""
+        self.update_idletasks()
+        width = min(max(920, self.winfo_reqwidth()), self.winfo_screenwidth())
+        height = min(max(640, self.winfo_reqheight()), self.winfo_screenheight() - 60)
+        self.minsize(width, height)
+        self.geometry(f"{max(980, width)}x{max(700, height)}")
 
     def _build(self):
         style = ttk.Style(self)
@@ -191,7 +201,7 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         main = ttk.Frame(self, padding=12)
         main.pack(fill="both", expand=True)
         main.columnconfigure(0, weight=1)
-        main.rowconfigure(3, weight=1)
+        main.rowconfigure(3, weight=1, minsize=LOG_MIN_HEIGHT)  # das Protokoll darf nie verschwinden
 
         top = ttk.Frame(main)
         top.grid(row=0, column=0, sticky="ew")

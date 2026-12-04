@@ -66,6 +66,13 @@ class Navigation(unittest.TestCase):
         return next(key for key, page in self.app.pages.items()
                     if page.winfo_ismapped() and self.app.content.winfo_children()[-1] is page)
 
+    def test_log_stays_visible_on_every_page(self):
+        # Auf dem Mac war das Protokoll auf null Höhe gedrückt; Meldungen wie „nichts gefunden“ blieben unsichtbar
+        for key in (*gui.STEPS, gui.QUICK, gui.CONVERT):
+            self.app._go(key)
+            self.app.update()
+            self.assertGreaterEqual(self.app.log.winfo_height(), gui.LOG_MIN_HEIGHT // 2, key)
+
     def test_starts_with_step_one(self):
         self.assertEqual(self.visible_page(), "dubletten")
         self.assertIn("Noch nicht ausgeführt", self.app.nav_texts["dubletten"].get())
