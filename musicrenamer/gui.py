@@ -798,7 +798,8 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
             self._print(t("Neue Version {version}: {page}", version=release.version, page=release.page))
             return
         versions = {"new": release.version, "old": __version__}
-        if system.MACOS:
+        if system.MACOS and not updater.mac_app_bundle():
+            # Läuft die App aus dem Disk-Image oder ohne Schreibrecht, bleibt das Ersetzen Handarbeit
             question = t("Version {new} ist verfügbar (installiert: {old}).\nJetzt herunterladen?\n\nDas Programm schließt sich. Ziehe die neue Version danach in den Programme-Ordner.",
                          **versions)
         else:
@@ -811,7 +812,7 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         print(t("Lade Version {version} ...", version=release.version))
         path = updater.download(release)
         print(t("Installation startet, das Programm schließt sich."))
-        updater.start_installer(path)
+        updater.start_installer(path, os.path.join(cli.APP_DIR, "update-protokoll.txt"))
         self.events.put(("quit", None))
 
 

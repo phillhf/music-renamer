@@ -189,6 +189,30 @@ jobs:
           test -L /tmp/image/Applications
           hdiutil detach /tmp/image
 
+      - name: Selbst-Update probehalber
+        run: |
+          # Eine "alte" App wird mit dem echten Skript gegen die aus dem Disk-Image getauscht
+          mkdir -p /tmp/programme
+          ditto "dist/Music Renamer.app" "/tmp/programme/Music Renamer.app"
+          touch "/tmp/programme/Music Renamer.app/alt.txt"
+          cp dist/*.dmg /tmp/update.dmg
+          python -c "from musicrenamer import updater; open('/tmp/update.sh', 'w').write(updater.mac_update_script('/tmp/update.dmg', '/tmp/programme/Music Renamer.app', 999999, '/tmp/update.log', restart=False))"
+          bash /tmp/update.sh || { cat /tmp/update.log; exit 1; }
+          cat /tmp/update.log
+          grep -q fertig /tmp/update.log
+          test ! -e "/tmp/programme/Music Renamer.app/alt.txt"
+          test ! -e "/tmp/programme/Music Renamer.app.alt"
+          test ! -e "/tmp/programme/Music Renamer.app.neu"
+          test ! -e /tmp/update.dmg
+          "/tmp/programme/Music Renamer.app/Contents/MacOS/Music Renamer" --selftest
+          # Ein kaputtes Image lässt die alte App unangetastet
+          ditto "dist/Music Renamer.app" "/tmp/programme/Kaputt.app"
+          echo kaputt > /tmp/kaputt.dmg
+          python -c "from musicrenamer import updater; open('/tmp/kaputt.sh', 'w').write(updater.mac_update_script('/tmp/kaputt.dmg', '/tmp/programme/Kaputt.app', 999999, '/tmp/kaputt.log', restart=False))"
+          ! bash /tmp/kaputt.sh
+          cat /tmp/kaputt.log
+          "/tmp/programme/Kaputt.app/Contents/MacOS/Music Renamer" --selftest
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

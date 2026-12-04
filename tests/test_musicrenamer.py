@@ -445,11 +445,44 @@ class Updates(unittest.TestCase):
             updater.start_installer("/tmp/x.deb")
         popen.assert_not_called()
 
-    def test_mac_opens_the_disk_image(self):
-        with mock.patch.object(updater.system, "MACOS", True), \
+    def test_mac_opens_the_disk_image_when_it_cannot_replace_itself(self):
+        with mock.patch.object(updater.system, "MACOS", True), mock.patch.object(updater, "mac_app_bundle", return_value=None), \
                 mock.patch.object(updater.subprocess, "Popen") as popen:
             updater.start_installer("x.dmg")
         popen.assert_called_once_with(["open", "x.dmg"])
+
+    def test_mac_replaces_itself_after_quitting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = os.path.join(folder, "Music-Renamer-1.2.0-macOS-arm64.dmg")
+            app = "/Applications/Music Renamer.app"
+            with mock.patch.object(updater.system, "MACOS", True), \
+                    mock.patch.object(updater, "mac_app_bundle", return_value=app), \
+                    mock.patch.object(updater.subprocess, "Popen") as popen:
+                updater.start_installer(image, "/daten/update-protokoll.txt")
+            script = os.path.join(folder, "update.sh")
+            self.assertEqual(popen.call_args[0][0], ["/bin/bash", script])
+            self.assertTrue(popen.call_args[1]["start_new_session"])
+            with open(script, encoding="utf-8") as f:
+                text = f.read()
+        self.assertIn(f"kill -0 {os.getpid()}", text)
+        self.assertIn("app='/Applications/Music Renamer.app'", text)
+        self.assertIn("/daten/update-protokoll.txt", text)
+        # Die alte App verschwindet erst, wenn die neue vollständig kopiert ist
+        self.assertLess(text.index('ditto "$mount/Music Renamer.app"'), text.index('mv "$app" "$app.alt"'))
+        self.assertLess(text.index('mv "$app.neu" "$app"'), text.index('rm -rf "$app.alt"\nhdiutil'))
+        self.assertTrue(text.rstrip().endswith('open "$app"'))
+        self.assertNotIn('open "$app"', updater.mac_update_script(image, app, 1, "log", restart=False))
+
+    def test_mac_bundle_only_where_it_can_be_replaced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            executable = os.path.join(folder, "Music Renamer.app", "Contents", "MacOS", "Music Renamer")
+            self.assertEqual(updater.mac_app_bundle(executable), os.path.join(folder, "Music Renamer.app"))
+            with mock.patch.object(updater.os, "access", return_value=False):
+                self.assertIsNone(updater.mac_app_bundle(executable))
+        for executable in ("/Volumes/Music Renamer/Music Renamer.app/Contents/MacOS/Music Renamer",
+                           "/private/var/folders/x/AppTranslocation/1/d/Music Renamer.app/Contents/MacOS/Music Renamer",
+                           "/usr/bin/python3"):
+            self.assertIsNone(updater.mac_app_bundle(executable))
 
     def test_newer_version_is_offered(self):
         release = updater.parse_release(self.release("v1.2.0"), "1.1.9")

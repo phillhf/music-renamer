@@ -4,6 +4,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from .i18n import t
 
 REPO = "phillhf/music-renamer"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+MAC_APP = "Music Renamer.app"  # so heißt die App im Disk-Image, auch wenn die installierte umbenannt wurde
 
 
 def asset_pattern(macos=system.MACOS, machine=platform.machine(), linux=system.LINUX):
@@ -87,11 +89,71 @@ def can_self_update():
     return bool(getattr(sys, "frozen", False))
 
 
-def start_installer(path):
+def mac_app_bundle(executable=None):
+    """Die laufende .app, wenn sie sich selbst ersetzen kann, sonst None.
+
+    Nicht ersetzbar ist eine App, die direkt aus dem Disk-Image läuft, eine, die macOS aus Sicherheitsgründen
+    an einen Zufallsort verschoben hat (App Translocation), und eine in einem Ordner ohne Schreibrecht.
+    """
+    executable = executable or sys.executable
+    app = os.path.dirname(os.path.dirname(os.path.dirname(executable)))
+    if not app.endswith(".app") or app.startswith("/Volumes/") or "/AppTranslocation/" in app:
+        return None
+    return app if os.access(os.path.dirname(app), os.W_OK) else None
+
+
+def mac_update_script(image, app, pid, log, restart=True):
+    """Shell-Skript, das nach dem Ende der App die neue Version aus dem Disk-Image an ihren Platz legt.
+
+    Die alte App wird erst entfernt, wenn die neue vollständig kopiert ist; scheitert etwas, kommt die
+    alte zurück und das Disk-Image öffnet sich zum Ersetzen von Hand.
+    """
+    q = shlex.quote
+    reopen_image = 'open "$image"' if restart else "true"
+    reopen_app = 'open "$app"' if restart else "true"
+    return f"""#!/bin/bash
+exec >> {q(log)} 2>&1
+echo "$(date): Update von {q(app)} aus {q(image)}"
+app={q(app)}
+image={q(image)}
+for i in $(seq 1 120); do kill -0 {int(pid)} 2>/dev/null || break; sleep 0.5; done
+mount=$(mktemp -d /tmp/musicrenamer-image.XXXXXX)
+fail() {{
+    echo "Fehler: $1"
+    if [ -d "$app.alt" ] && [ ! -d "$app" ]; then mv "$app.alt" "$app"; fi
+    rm -rf "$app.neu"
+    hdiutil detach "$mount" -quiet 2>/dev/null
+    {reopen_image}
+    exit 1
+}}
+hdiutil attach "$image" -nobrowse -readonly -mountpoint "$mount" -quiet || fail "Disk-Image laesst sich nicht oeffnen"
+[ -d "$mount/{MAC_APP}" ] || fail "keine App im Disk-Image"
+rm -rf "$app.neu" "$app.alt"
+ditto "$mount/{MAC_APP}" "$app.neu" || fail "Kopieren fehlgeschlagen"
+[ -x "$app.neu/Contents/MacOS/{MAC_APP[:-4]}" ] || fail "neue App unvollstaendig"
+mv "$app" "$app.alt" || fail "alte App laesst sich nicht verschieben"
+mv "$app.neu" "$app" || fail "neue App laesst sich nicht an ihren Platz legen"
+rm -rf "$app.alt"
+hdiutil detach "$mount" -quiet
+rmdir "$mount" 2>/dev/null
+rm -f "$image"
+echo "$(date): fertig"
+{reopen_app}
+"""
+
+
+def start_mac_update(image, app, log):
+    script = os.path.join(os.path.dirname(image), "update.sh")
+    with open(script, "w", encoding="utf-8") as f:
+        f.write(mac_update_script(image, app, os.getpid(), log))
+    subprocess.Popen(["/bin/bash", script], start_new_session=True, close_fds=True)
+
+
+def start_installer(path, log=None):
     """Startet das Setup still; es beendet die App und startet sie danach neu.
 
-    Auf dem Mac öffnet es nur das Disk-Image, das Ersetzen geschieht dort von Hand.
-    Unter Linux fragt das System nach dem Passwort, das Paket läuft dann über apt.
+    Auf dem Mac tauscht ein Hilfsskript die App nach dem Beenden aus; wo das nicht geht, öffnet sich
+    das Disk-Image zum Ersetzen von Hand. Unter Linux fragt das System nach dem Passwort, das Paket läuft dann über apt.
     """
     if system.LINUX:
         try:
@@ -101,7 +163,11 @@ def start_installer(path):
         subprocess.Popen(["music-renamer"], start_new_session=True)
         return
     if system.MACOS:
-        subprocess.Popen(["open", path])
+        app = mac_app_bundle()
+        if app:
+            start_mac_update(path, app, log or os.path.join(os.path.dirname(path), "update-protokoll.txt"))
+        else:
+            subprocess.Popen(["open", path])
         return
     subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RESTARTAPP=1"],
                      close_fds=True, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))

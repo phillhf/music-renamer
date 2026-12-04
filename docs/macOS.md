@@ -68,9 +68,15 @@ Die Musikbibliothek der App **Musik** verwaltet ihre Dateien selbst. Bearbeite s
 
 ## Update
 
-Beim Start prüft das Programm, ob es eine neue Version gibt, und fragt nach. Bestätigst du, lädt es das Image und öffnet es, das Programm schließt sich dann.
+Beim Start prüft das Programm, ob es eine neue Version gibt, und fragt nach. Bestätigst du, läuft alles von selbst, wie unter Windows:
 
-Ziehe Music Renamer aus dem Image wieder auf **Applications** und bestätige das Ersetzen. Das ist der einzige Unterschied zu Windows: Den letzten Schritt machst du von Hand. Einstellungen, Treffer, Berichte und Verlauf bleiben erhalten.
+1. Das Programm lädt das Image für deinen Prozessor und prüft die Prüfsumme.
+2. Es schließt sich und tauscht die App an ihrem Platz gegen die neue aus. Es entsteht keine zweite Kopie.
+3. Die neue Version startet von selbst.
+
+Einstellungen, Treffer, Berichte und Verlauf bleiben erhalten. Die alte App wird erst entfernt, wenn die neue vollständig kopiert ist. Geht dabei etwas schief, bleibt die alte App, wie sie war, und das Image öffnet sich. Dann ziehst du Music Renamer von Hand auf **Applications** und bestätigst das Ersetzen. Was passiert ist, steht in `update-protokoll.txt` im Datenordner.
+
+Von Hand ersetzen musst du auch, wenn die App direkt aus dem Image läuft oder in einem Ordner liegt, in den du nicht schreiben darfst. Das Programm sagt dir das vorher.
 
 ## Lange Läufe und Ruhezustand
 
@@ -166,6 +172,7 @@ brew install ffmpeg
 | Die App startet sofort wieder zu | Prüfe, ob du das richtige Paket für deinen Prozessor hast |
 | Sammlung erscheint leer | Erlaube den Zugriff unter **Datenschutz & Sicherheit** → **Dateien und Ordner** |
 | Externe Festplatte ist schreibgeschützt | Unter macOS sind NTFS-Laufwerke nur lesbar. Nutze eine Festplatte in APFS oder exFAT |
-| Das Update ersetzt die App nicht | Beende Music Renamer und ziehe es erneut auf **Applications** |
+| Das Update ersetzt die App nicht | Sieh in `update-protokoll.txt` im Datenordner nach. Beende Music Renamer und ziehe es aus dem Image auf **Applications** |
+| Es gibt Music Renamer doppelt, etwa „Music Renamer 2“ | Eine ältere Version wurde mit **Beide behalten** kopiert. Lösche die überzählige App, behalte die im Programme-Ordner |
 
 Weitere Hilfe findest du in der [Bedienungsanleitung](Bedienung.md#wenn-etwas-nicht-klappt). Fehler kannst du auf [GitHub melden](https://github.com/phillhf/music-renamer/issues).
