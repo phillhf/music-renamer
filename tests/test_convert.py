@@ -174,6 +174,13 @@ class RealConversion(unittest.TestCase):
         for path in sources:
             info = convert.probe(path, FFPROBE)
             print(os.path.basename(path), info)
+        debug = os.path.join(self.tmp.name, "debug.mp3")
+        command = [FFMPEG, "-hide_banner", "-nostdin", "-v", "warning", "-y", "-i", sources[10], "-map", "0:a:0", "-vn",
+                   "-codec:a", "libmp3lame", "-q:a", "0", "-map_metadata", "0", "-id3v2_version", "3", "-f", "mp3", debug]
+        print(subprocess.run(command, capture_output=True, text=True).stderr)
+        print(subprocess.run([FFMPEG, "-version"], capture_output=True, text=True).stdout.splitlines()[0])
+        print(subprocess.run([FFPROBE, "-v", "warning", "-show_streams", "-show_format", "-of", "json", debug],
+                             capture_output=True, text=True))
         output = self.run_convert(True)
         missing = [os.path.basename(p) for p in sources if not os.path.exists(convert.target_for(p))]
         self.assertEqual(missing, [], output)
