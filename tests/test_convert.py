@@ -143,7 +143,7 @@ class RealConversion(unittest.TestCase):
             self.assertTrue(os.path.exists(source))
             self.assertFalse(os.path.exists(convert.target_for(source)))
 
-    def test_many_kinds_of_wav_and_mp4_are_converted(self):
+    def many_kinds(self):
         cover = os.path.join(self.tmp.name, "cover.png")
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:size=300x300", "-frames:v", "1",
                         cover], check=True)
@@ -162,7 +162,7 @@ class RealConversion(unittest.TestCase):
             "mit cover.mp4": [*with_cover, "-c:a", "aac", "-c:v", "mjpeg"],
             "alac.mp4": ["-c:a", "alac"],
             "mp3 drin.mp4": ["-c:a", "libmp3lame"],
-            "mit cover.m4a": [*with_cover, "-c:a", "aac", "-c:v", "png"],
+            "itunes.m4a": [*with_cover, "-c:a", "aac", "-c:v", "png"],
         }
         sources = [self.make(name, *options) for name, options in variants.items()]
         # WAV aus einem Datenstrom: Längenangaben im Kopf fehlen, wie bei manchen Rekordern
@@ -170,20 +170,32 @@ class RealConversion(unittest.TestCase):
         with open(streamed, "wb") as out:
             subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=duration=6", "-f", "wav", "pipe:1"],
                            stdout=out, check=True)
-        sources.append(streamed)
-        for path in sources:
-            info = convert.probe(path, FFPROBE)
-            print(os.path.basename(path), info)
-        debug = os.path.join(self.tmp.name, "debug.mp3")
-        command = [FFMPEG, "-hide_banner", "-nostdin", "-v", "warning", "-y", "-i", sources[10], "-map", "0:a:0", "-vn",
-                   "-codec:a", "libmp3lame", "-q:a", "0", "-map_metadata", "0", "-id3v2_version", "3", "-f", "mp3", debug]
-        print(subprocess.run(command, capture_output=True, text=True).stderr)
-        print(subprocess.run([FFMPEG, "-version"], capture_output=True, text=True).stdout.splitlines()[0])
-        print(subprocess.run([FFPROBE, "-v", "warning", "-show_streams", "-show_format", "-of", "json", debug],
-                             capture_output=True, text=True))
-        output = self.run_convert(True)
+        return [*sources, streamed]
+
+    def convert_many_kinds(self, ffmpeg, ffprobe):
+        sources = self.many_kinds()
+        with mock.patch.object(convert, "tools", return_value=(ffmpeg, ffprobe)):
+            output = self.run_convert(True)
         missing = [os.path.basename(p) for p in sources if not os.path.exists(convert.target_for(p))]
         self.assertEqual(missing, [], output)
+
+    def test_many_kinds_of_wav_and_mp4_are_converted(self):
+        self.convert_many_kinds(FFMPEG, FFPROBE)
+
+    @unittest.skipUnless(os.environ.get("SHIPPED_FFMPEG"), "braucht das mitgelieferte ffmpeg")
+    def test_many_kinds_with_the_shipped_ffmpeg(self):
+        folder = os.environ["SHIPPED_FFMPEG"]
+        suffix = ".exe" if os.name == "nt" else ""
+        self.convert_many_kinds(os.path.join(folder, "ffmpeg" + suffix), os.path.join(folder, "ffprobe" + suffix))
+
+    def test_two_files_for_the_same_mp3_convert_only_one(self):
+        first, second = self.make("Lied.flac"), self.make("Lied.m4a", "-c:a", "aac")
+        output = self.run_convert(True)
+        self.assertIn("Lied.mp3 entsteht schon aus Lied.flac", open(os.path.join(cli.REPORT_DIR, "umwandeln.csv"),
+                                                                    encoding="utf-8-sig").read())
+        self.assertIn("fehlgeschlagen: 0", output)
+        self.assertEqual(convert.probe(convert.target_for(first), FFPROBE)["kind"], "audio")
+        self.assertTrue(os.path.exists(second))
 
     def test_keep_originals_and_existing_mp3_is_left_alone(self):
         flac = self.make("a.flac")

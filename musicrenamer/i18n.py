@@ -89,6 +89,7 @@ EN = {
     "Keine Dateien zum Umwandeln gefunden. MP3-Dateien bleiben, wie sie sind.": "No files to convert found. MP3 files stay as they are.",
     "Leer lassen für die Sammlung oben. Unterordner werden mit umgewandelt.": "Leave empty for the collection above. Subfolders are converted too.",
     "MP3 gibt es schon, bleibt liegen": "MP3 already exists, left alone",
+    "{name} entsteht schon aus {other}": "{name} is already made from {other}",
     "Nach MP3 umwandeln": "Convert to MP3",
     "Ohne Häkchen wandern die Originale in den Ordner „{folder}“. Gelöscht wird nichts, und im Verlauf lässt sich alles zurücknehmen.": "Without the tick the originals move to the folder “{folder}”. Nothing is deleted, and everything can be undone in the history.",
     "Ordner zum Umwandeln auswählen": "Choose folder to convert",

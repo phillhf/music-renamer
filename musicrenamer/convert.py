@@ -115,13 +115,20 @@ def target_for(path):
 
 def check(paths, ffprobe):
     """Prüft jede Datei; liefert (umwandelbar, Bericht)."""
-    ready, rows = [], []
+    ready, rows, claimed = [], [], {}
     for number, path in enumerate(paths, 1):
         job.step(number, len(paths), t("Dateien prüfen"))
         job.detail(t("Prüfen: {path}", path=path))
         info = probe(path, ffprobe)
+        target = os.path.normcase(target_for(path))
         if info["kind"] == "audio" and os.path.exists(target_for(path)):
             info = {**info, "kind": "vorhanden", "reason": t("{name} gibt es schon", name=os.path.basename(target_for(path)))}
+        elif info["kind"] == "audio" and target in claimed:
+            # Lied.m4a und Lied.wav im selben Ordner ergäben beide Lied.mp3
+            info = {**info, "kind": "vorhanden", "reason": t("{name} entsteht schon aus {other}", name=os.path.basename(
+                target_for(path)), other=os.path.basename(claimed[target]))}
+        elif info["kind"] == "audio":
+            claimed[target] = path
         verdict = {"audio": t("wird umgewandelt"), "video": t("Video, bleibt liegen"), "stumm": t("keine Tonspur, bleibt liegen"),
                    "defekt": t("nicht lesbar, bleibt liegen"), "vorhanden": t("MP3 gibt es schon, bleibt liegen")}[info["kind"]]
         details = info.get("reason") or f"{info['codec']}, {round(info['duration'])} s" + (", Cover" if info.get("cover") else "")

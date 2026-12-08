@@ -46,6 +46,23 @@ jobs:
           chmod +x tools/fpcalc
         env:
           GH_TOKEN: ${{ github.token }}
+      # Das ffmpeg, das Windows- und Mac-Paket mitbringen: Umwandeln muss genau damit klappen
+      - name: Mitgeliefertes ffmpeg holen
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          case "$RUNNER_OS-$(uname -m)" in
+            Windows-*) platform=win32-x64; suffix=.exe ;;
+            macOS-arm64) platform=darwin-arm64; suffix= ;;
+            *) platform=darwin-x64; suffix= ;;
+          esac
+          mkdir -p shipped
+          gh release download b6.1.1 --repo eugeneware/ffmpeg-static --pattern "ffmpeg-$platform" --output "shipped/ffmpeg$suffix"
+          gh release download b6.1.1 --repo eugeneware/ffmpeg-static --pattern "ffprobe-$platform" --output "shipped/ffprobe$suffix"
+          chmod +x shipped/*
+          echo "SHIPPED_FFMPEG=$(pwd -W 2>/dev/null || pwd)/shipped" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: ffmpeg und fpcalc holen
         if: runner.os == 'Linux'
         run: |
