@@ -209,8 +209,10 @@ class RealConversion(unittest.TestCase):
         pcm = subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"sine=duration={seconds}", "-ac", "2",
                               "-ar", "44100", "-f", "s16le", "pipe:1"], capture_output=True, check=True).stdout
         folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "daten")
-        cue = open(os.path.join(folder, "serato-cue.bin"), "rb").read()
-        id3 = open(os.path.join(folder, "serato-id3.bin"), "rb").read()
+        with open(os.path.join(folder, "serato-cue.bin"), "rb") as f:
+            cue = f.read()
+        with open(os.path.join(folder, "serato-id3.bin"), "rb") as f:
+            id3 = f.read()
         import struct
         fmt = b"fmt " + struct.pack("<IHHIIHH", 16, 1, 2, 44100, 176400, 4, 16)
         body = b"WAVE" + fmt + cue + b"data" + struct.pack("<I", len(pcm)) + pcm + id3
