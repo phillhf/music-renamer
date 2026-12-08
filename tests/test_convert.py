@@ -143,6 +143,41 @@ class RealConversion(unittest.TestCase):
             self.assertTrue(os.path.exists(source))
             self.assertFalse(os.path.exists(convert.target_for(source)))
 
+    def test_many_kinds_of_wav_and_mp4_are_converted(self):
+        cover = os.path.join(self.tmp.name, "cover.png")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:size=300x300", "-frames:v", "1",
+                        cover], check=True)
+        with_cover = ["-i", cover, "-map", "0:a", "-map", "1:v", "-disposition:v", "attached_pic"]
+        variants = {
+            "24bit 96kHz.wav": ["-ar", "96000", "-c:a", "pcm_s24le"],
+            "float.wav": ["-c:a", "pcm_f32le"],
+            "fuenf eins.wav": ["-af", "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0", "-c:a", "pcm_s16le"],
+            "mulaw mono.wav": ["-ar", "8000", "-ac", "1", "-c:a", "pcm_mulaw"],
+            "adpcm.wav": ["-c:a", "adpcm_ms"],
+            "rf64.wav": ["-rf64", "always"],
+            "mit tags.wav": ["-metadata", "artist=Queen", "-metadata", "title=Kiss"],
+            "GROSS.WAV": [],
+            "Ä ö ü – ’ & #.wav": [],
+            "nur ton.mp4": ["-c:a", "aac"],
+            "mit cover.mp4": [*with_cover, "-c:a", "aac", "-c:v", "mjpeg"],
+            "alac.mp4": ["-c:a", "alac"],
+            "mp3 drin.mp4": ["-c:a", "libmp3lame"],
+            "mit cover.m4a": [*with_cover, "-c:a", "aac", "-c:v", "png"],
+        }
+        sources = [self.make(name, *options) for name, options in variants.items()]
+        # WAV aus einem Datenstrom: Längenangaben im Kopf fehlen, wie bei manchen Rekordern
+        streamed = os.path.join(self.root, "gestreamt.wav")
+        with open(streamed, "wb") as out:
+            subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "sine=duration=6", "-f", "wav", "pipe:1"],
+                           stdout=out, check=True)
+        sources.append(streamed)
+        for path in sources:
+            info = convert.probe(path, FFPROBE)
+            print(os.path.basename(path), info)
+        output = self.run_convert(True)
+        missing = [os.path.basename(p) for p in sources if not os.path.exists(convert.target_for(p))]
+        self.assertEqual(missing, [], output)
+
     def test_keep_originals_and_existing_mp3_is_left_alone(self):
         flac = self.make("a.flac")
         other = self.make("b.flac")
