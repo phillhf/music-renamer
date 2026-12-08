@@ -296,7 +296,13 @@ Ein Cover zählt nicht als Video, denn es ist ein einzelnes Bild. Ein Film beste
 
 **So gehst du vor:**
 
-1. Wähle oben bei **Ordner** den Ordner. Bleibt das Feld leer, nimmt das Programm die Sammlung. Unterordner werden mitgenommen.
+1. Wähle oben bei **Ordner oder Dateien**, was umgewandelt werden soll:
+   - **Ordner ...** nimmt einen ganzen Ordner mit allen Unterordnern.
+   - **Dateien ...** nimmt nur die Dateien, die du im Dialog markierst. Mehrere markierst du mit Strg (Mac: Cmd) oder Umschalt.
+   - Du kannst Dateien oder einen Ordner auch ins Fenster ziehen, solange diese Seite offen ist. Hier wird dabei nichts umbenannt.
+   - Bleibt das Feld leer, nimmt das Programm die Sammlung.
+
+   Bei einzeln gewählten Dateien landen die Originale im Ordner „Originale vor dem Umwandeln“ neben der jeweiligen Datei.
 2. Wähle die **Qualität**. Standard ist die beste variable Bitrate (V0, etwa 245 kbit/s). Mit 192 kbit/s werden die Dateien kleiner.
 3. Klick **Prüfen und ausführen**. Die Prüfansicht zeigt alle Dateien, die umgewandelt werden. Jede Datei, die liegen bleibt, steht mit Grund im Protokoll unter **Nicht umgewandelt**, etwa `Konzert.mp4: Video, bleibt liegen (h264 1920x1080)` oder `Lied.wav: MP3 gibt es schon, bleibt liegen (Lied.mp3 gibt es schon)`. Mehr als 200 solcher Dateien stehen nur im Bericht `umwandeln.csv`. Scheitert eine Umwandlung, steht der Grund im Protokoll unter „Fehler bei …“.
 4. Bestätige mit **Ausgewählte ausführen**.

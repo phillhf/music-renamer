@@ -158,6 +158,7 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         self.levels = [tk.StringVar(value=self._level_label(pattern)) for pattern in saved_levels(settings)]
         self.target_folder = tk.StringVar(value=settings.get("zielordner", ""))
         self.convert_folder = tk.StringVar(value=settings.get("umwandeln_ordner", ""))
+        self.convert_files = []  # einzeln gewählte Dateien; das Feld zeigt sie nur an
         saved_quality = next((k for k, v in QUALITY_LABELS.items() if v == settings.get("umwandeln_qualitaet")),
                              next(iter(QUALITY_LABELS)))
         self.convert_quality = tk.StringVar(value=t(saved_quality))
@@ -403,36 +404,61 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         form = ttk.Frame(page)
         form.pack(fill="x")
         form.columnconfigure(1, weight=1)
-        ttk.Label(form, text=t("Ordner:")).grid(row=0, column=0, sticky="w", padx=(0, 8), pady=3)
+        ttk.Label(form, text=t("Ordner oder Dateien:")).grid(row=0, column=0, sticky="w", padx=(0, 8), pady=3)
         ttk.Entry(form, textvariable=self.convert_folder).grid(row=0, column=1, sticky="ew", pady=3)
-        ttk.Button(form, text=t("Auswählen ..."), command=self._choose_convert_folder).grid(row=0, column=2, padx=(6, 0))
-        ttk.Label(form, text=t("Leer lassen für die Sammlung oben. Unterordner werden mit umgewandelt."),
-                  style="Info.TLabel").grid(row=1, column=1, columnspan=2, sticky="w")
+        ttk.Button(form, text=t("Ordner ..."), command=self._choose_convert_folder).grid(row=0, column=2, padx=(6, 0))
+        ttk.Button(form, text=t("Dateien ..."), command=self._choose_convert_files).grid(row=0, column=3, padx=(6, 0))
+        ttk.Label(form, text=t("Leer lassen für die Sammlung oben. Unterordner werden mit umgewandelt. Einzelne Dateien über „Dateien ...“ wählen oder hierher ziehen."),
+                  style="Info.TLabel", wraplength=600, justify="left").grid(row=1, column=1, columnspan=3, sticky="w")
         ttk.Label(form, text=t("Qualität:")).grid(row=2, column=0, sticky="w", padx=(0, 8), pady=(8, 3))
         ttk.Combobox(form, textvariable=self.convert_quality, values=[t(label) for label in QUALITY_LABELS],
                      state="readonly", width=50).grid(row=2, column=1, sticky="w", pady=(8, 3))
         ttk.Checkbutton(form, text=t("Originale an ihrem Platz lassen"), variable=self.keep_originals).grid(
-            row=3, column=1, columnspan=2, sticky="w", pady=(8, 0))
+            row=3, column=1, columnspan=3, sticky="w", pady=(8, 0))
         ttk.Label(form, text=t("Ohne Häkchen wandern die Originale in den Ordner „{folder}“. Gelöscht wird nichts, und im Verlauf lässt sich alles zurücknehmen.", folder=convert.ORIGINALS),
-                  style="Info.TLabel", wraplength=600, justify="left").grid(row=4, column=1, columnspan=2, sticky="w")
+                  style="Info.TLabel", wraplength=600, justify="left").grid(row=4, column=1, columnspan=3, sticky="w")
         self._actions(page, self._convert)
 
     def _choose_convert_folder(self):
         folder = filedialog.askdirectory(title=t("Ordner zum Umwandeln auswählen"))
         if folder:
+            self.convert_files = []
             self.convert_folder.set(os.path.normpath(folder))
 
+    def _choose_convert_files(self):
+        files = filedialog.askopenfilenames(title=t("Dateien zum Umwandeln auswählen"))
+        if files:
+            self._set_convert_files(self.tk.splitlist(files))
+
+    def _set_convert_files(self, paths):
+        self.convert_files = [os.path.normpath(p) for p in paths]
+        self.convert_folder.set(self._files_label(self.convert_files))
+
+    @staticmethod
+    def _files_label(paths):
+        return paths[0] if len(paths) == 1 else "; ".join(paths)
+
+    def _convert_targets(self):
+        """Was umgewandelt wird: die gewählten Dateien, sonst der Ordner im Feld, sonst die Sammlung."""
+        text = self.convert_folder.get().strip()
+        if self.convert_files and text == self._files_label(self.convert_files):
+            return list(self.convert_files)
+        self.convert_files = []
+        folder = text or self.folder.get().strip()
+        return [folder] if folder else []
+
     def _convert(self, apply):
-        folder = self.convert_folder.get().strip() or self.folder.get().strip()
-        if not folder:
-            messagebox.showinfo("Music Renamer", t("Bitte einen Ordner zum Umwandeln auswählen."))
+        targets = self._convert_targets()
+        if not targets:
+            messagebox.showinfo("Music Renamer", t("Bitte einen Ordner oder Dateien zum Umwandeln auswählen."))
             return
+        folder = targets[0] if len(targets) == 1 else t("{count} Dateien", count=len(targets))
         self._save()
         quality = next((v for k, v in QUALITY_LABELS.items() if t(k) == self.convert_quality.get()), "v0")
         self.review_cancelled = False
         self.live.write("")
         self.live.write(f"===== {t('Nach MP3 umwandeln')}: {t('Ausführen') if apply else t('Vorschau')} – {folder} =====")
-        self._run_background(cli.cmd_convert, Namespace(dateien=[folder], apply=apply, review=self._ask_review,
+        self._run_background(cli.cmd_convert, Namespace(dateien=targets, apply=apply, review=self._ask_review,
                                                         qualitaet=quality, originale_behalten=self.keep_originals.get()))
 
     @staticmethod
@@ -516,6 +542,14 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
             self._print(t("Bitte warten, bis der laufende Schritt fertig ist."))
             return event.action
         paths = self.tk.splitlist(event.data)
+        if self.page.get() == CONVERT:
+            # Auf der Umwandeln-Seite wird nichts umbenannt: Abgelegtes wird zur Auswahl
+            if len(paths) == 1 and os.path.isdir(paths[0]):
+                self.convert_files = []
+                self.convert_folder.set(os.path.normpath(paths[0]))
+            else:
+                self._set_convert_files(paths)
+            return event.action
         years = self._period_years()
         if years is None:
             return event.action
@@ -702,7 +736,7 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
                     "cover": self.cover.get(), "songtexte": self.lyrics.get(), "genres": self.unify_genres.get(),
                     "muster": self._pattern(), "dateiname": self.file_name.get().strip(),
                     "ordner_ebenen": self._folder_patterns(), "zielordner": self.target_folder.get().strip(),
-                    "umwandeln_ordner": self.convert_folder.get().strip(),
+                    "umwandeln_ordner": "" if self.convert_files else self.convert_folder.get().strip(),
                     "umwandeln_qualitaet": next((v for k, v in QUALITY_LABELS.items()
                                                  if t(k) == self.convert_quality.get()), "v0"),
                     "originale_behalten": self.keep_originals.get(),

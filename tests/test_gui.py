@@ -284,6 +284,41 @@ class Navigation(unittest.TestCase):
         self.assertIs(run.call_args[0][0], cli.cmd_forget)
         self.assertIn("Noch nicht ausgeführt", self.app.nav_texts["tags"].get())
 
+    def test_convert_single_files_chosen_or_dropped(self):
+        self.app._go(gui.CONVERT)
+        self.app.convert_folder.set("")
+        with tempfile.TemporaryDirectory() as root:
+            files = [os.path.join(root, "a.wav"), os.path.join(root, "b.mp4")]
+
+            def targets():
+                with mock.patch.object(self.app, "_run_background") as run:
+                    self.app._convert(False)
+                self.assertIs(run.call_args[0][0], cli.cmd_convert)
+                return run.call_args[0][1].dateien
+
+            # Ohne Auswahl die Sammlung
+            self.assertEqual(targets(), ["C:/Musik"])
+            with mock.patch.object(gui.filedialog, "askopenfilenames", return_value=files):
+                self.app._choose_convert_files()
+            self.assertEqual(self.app.convert_folder.get(), "; ".join(map(os.path.normpath, files)))
+            self.assertEqual(targets(), [os.path.normpath(f) for f in files])
+            # Einzelne Dateien merkt sich das Programm nicht als Ordner
+            self.assertEqual(self.saved["umwandeln_ordner"], "")
+            # Wer das Feld selbst ändert, meint wieder einen Ordner
+            self.app.convert_folder.set(root)
+            self.assertEqual(targets(), [root])
+
+            # Abgelegt auf der Umwandeln-Seite: wird Auswahl, nichts wird umbenannt
+            event = SimpleNamespace(data=self.app.tk.call("list", files[0]), action="copy")
+            with mock.patch.object(self.app, "_run_background") as run:
+                self.app._drop(event)
+            self.assertFalse(run.called)
+            self.assertEqual(targets(), [os.path.normpath(files[0])])
+            event = SimpleNamespace(data=self.app.tk.call("list", root), action="copy")
+            self.app._drop(event)
+            self.assertEqual(targets(), [os.path.normpath(root)])
+        self.app.convert_folder.set("")
+
     def test_quick_rename_has_its_own_page(self):
         self.assertIs(self.app.drop_zone.master, self.app.pages[gui.QUICK])
 
