@@ -86,6 +86,8 @@ EN = {
     "Ordner oder Dateien:": "Folder or files:",
     "Ordner ...": "Folder ...",
     "Dateien ...": "Files ...",
+    "Audiodateien hier ablegen oder klicken.\nSie werden sofort geprüft, vor dem Umwandeln siehst du die Liste.": "Drop audio files here or click.\nThey are checked right away, and you see the list before converting.",
+    "Hier klicken, um Audiodateien auszuwählen.\nSie werden sofort geprüft, vor dem Umwandeln siehst du die Liste.": "Click here to choose audio files.\nThey are checked right away, and you see the list before converting.",
     "{count} Dateien": "{count} files",
     "Dateien prüfen": "Checking files",
     "Ergebnis unvollständig: {got} statt {want} Sekunden": "Result incomplete: {got} instead of {want} seconds",

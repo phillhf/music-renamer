@@ -308,15 +308,21 @@ class Navigation(unittest.TestCase):
             self.app.convert_folder.set(root)
             self.assertEqual(targets(), [root])
 
-            # Abgelegt auf der Umwandeln-Seite: wird Auswahl, nichts wird umbenannt
-            event = SimpleNamespace(data=self.app.tk.call("list", files[0]), action="copy")
-            with mock.patch.object(self.app, "_run_background") as run:
-                self.app._drop(event)
-            self.assertFalse(run.called)
-            self.assertEqual(targets(), [os.path.normpath(files[0])])
-            event = SimpleNamespace(data=self.app.tk.call("list", root), action="copy")
-            self.app._drop(event)
-            self.assertEqual(targets(), [os.path.normpath(root)])
+            # Abgelegt auf der Umwandeln-Seite: wird gleich umgewandelt, nichts wird umbenannt
+            for dropped in (files[0], root):
+                event = SimpleNamespace(data=self.app.tk.call("list", dropped), action="copy")
+                with mock.patch.object(self.app, "_run_background") as run:
+                    self.app._drop(event)
+                self.assertIs(run.call_args[0][0], cli.cmd_convert)
+                self.assertEqual(run.call_args[0][1].dateien, [os.path.normpath(dropped)])
+                self.assertTrue(run.call_args[0][1].apply)
+            # Das Ablagefeld lässt sich auch anklicken, falls Ziehen nicht geht
+            self.assertIs(self.app.convert_drop.master, self.app.pages[gui.CONVERT])
+            with mock.patch.object(gui.filedialog, "askopenfilenames", return_value=files), \
+                    mock.patch.object(self.app, "_run_background") as run:
+                self.app.convert_drop.event_generate("<Button-1>")
+                self.app.update()
+            self.assertEqual(run.call_args[0][1].dateien, [os.path.normpath(f) for f in files])
         self.app.convert_folder.set("")
 
     def test_quick_rename_has_its_own_page(self):

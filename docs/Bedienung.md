@@ -299,7 +299,7 @@ Ein Cover zählt nicht als Video, denn es ist ein einzelnes Bild. Ein Film beste
 1. Wähle oben bei **Ordner oder Dateien**, was umgewandelt werden soll:
    - **Ordner ...** nimmt einen ganzen Ordner mit allen Unterordnern.
    - **Dateien ...** nimmt nur die Dateien, die du im Dialog markierst. Mehrere markierst du mit Strg (Mac: Cmd) oder Umschalt.
-   - Du kannst Dateien oder einen Ordner auch ins Fenster ziehen, solange diese Seite offen ist. Hier wird dabei nichts umbenannt.
+   - **Am schnellsten für einzelne Dateien:** Zieh sie in das große Feld unten auf der Seite oder klick darauf und wähle sie aus. Sie werden sofort geprüft, dann zeigt die Prüfansicht die Liste, und mit **Ausgewählte ausführen** wird umgewandelt. Auf dieser Seite wird beim Ablegen nichts umbenannt.
    - Bleibt das Feld leer, nimmt das Programm die Sammlung.
 
    Bei einzeln gewählten Dateien landen die Originale im Ordner „Originale vor dem Umwandeln“ neben der jeweiligen Datei.

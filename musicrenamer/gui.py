@@ -418,6 +418,11 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         ttk.Label(form, text=t("Ohne Häkchen wandern die Originale in den Ordner „{folder}“. Gelöscht wird nichts, und im Verlauf lässt sich alles zurücknehmen.", folder=convert.ORIGINALS),
                   style="Info.TLabel", wraplength=600, justify="left").grid(row=4, column=1, columnspan=3, sticky="w")
         self._actions(page, self._convert)
+        # Eigenes Feld für einzelne Dateien: ablegen oder anklicken, dann wird gleich geprüft und umgewandelt
+        self.convert_drop = ttk.Label(page, text=t("Audiodateien hier ablegen oder klicken.\nSie werden sofort geprüft, vor dem Umwandeln siehst du die Liste."),
+                                      anchor="center", justify="center", relief="groove", padding=40, cursor="hand2")
+        self.convert_drop.pack(fill="x", pady=(14, 0))
+        self.convert_drop.bind("<Button-1>", lambda event: self._convert_chosen_files())
 
     def _choose_convert_folder(self):
         folder = filedialog.askdirectory(title=t("Ordner zum Umwandeln auswählen"))
@@ -429,6 +434,28 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         files = filedialog.askopenfilenames(title=t("Dateien zum Umwandeln auswählen"))
         if files:
             self._set_convert_files(self.tk.splitlist(files))
+
+    def _convert_chosen_files(self):
+        if self._busy():
+            return
+        files = filedialog.askopenfilenames(title=t("Dateien zum Umwandeln auswählen"))
+        if files:
+            self._convert_now(self.tk.splitlist(files))
+
+    def _convert_now(self, paths):
+        """Abgelegte oder angeklickte Dateien gleich prüfen und umwandeln; bestätigt wird in der Prüfansicht."""
+        if len(paths) == 1 and os.path.isdir(paths[0]):
+            self.convert_files = []
+            self.convert_folder.set(os.path.normpath(paths[0]))
+        else:
+            self._set_convert_files(paths)
+        self._convert(True)
+
+    def _busy(self):
+        if str(self.cancel_button.cget("state")) == "normal":
+            self._print(t("Bitte warten, bis der laufende Schritt fertig ist."))
+            return True
+        return False
 
     def _set_convert_files(self, paths):
         self.convert_files = [os.path.normpath(p) for p in paths]
@@ -528,6 +555,7 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
             TkinterDnD._require(self)
         except (RuntimeError, tk.TclError) as exc:
             self.drop_zone.pack_forget()
+            self.convert_drop.configure(text=t("Hier klicken, um Audiodateien auszuwählen.\nSie werden sofort geprüft, vor dem Umwandeln siehst du die Liste."))
             self._print(t("Dateien ablegen ist nicht verfügbar: {reason}", reason=exc))
             return
         widgets = [self]
@@ -543,12 +571,8 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
             return event.action
         paths = self.tk.splitlist(event.data)
         if self.page.get() == CONVERT:
-            # Auf der Umwandeln-Seite wird nichts umbenannt: Abgelegtes wird zur Auswahl
-            if len(paths) == 1 and os.path.isdir(paths[0]):
-                self.convert_files = []
-                self.convert_folder.set(os.path.normpath(paths[0]))
-            else:
-                self._set_convert_files(paths)
+            # Auf der Umwandeln-Seite wird nichts umbenannt: Abgelegtes wird gleich umgewandelt
+            self._convert_now(paths)
             return event.action
         years = self._period_years()
         if years is None:
