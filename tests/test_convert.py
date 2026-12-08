@@ -65,6 +65,20 @@ class Detection(unittest.TestCase):
             self.assertEqual(sorted(os.path.basename(p) for p in library.find_audio(root)),
                              ["H.MP3", "a.flac", "b.mp3", "c.mp4"])
 
+    def test_protocol_says_why_files_are_left_alone(self):
+        with tempfile.TemporaryDirectory() as root:
+            row = lambda name, verdict, hint="": {"Datei": os.path.join(root, name), "Prüfung": verdict, "Hinweis": hint}
+            rows = [row("a.flac", "wird umgewandelt"), row(os.path.join("Live", "b.mp4"), "Video, bleibt liegen", "h264 1x1"),
+                    row("c.wav", "nicht lesbar, bleibt liegen")]
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                cli.show_left_alone(rows, {os.path.join(root, "a.flac")}, [root])
+            self.assertEqual(out.getvalue().splitlines(), [
+                "Nicht umgewandelt:", f"  {os.path.join('Live', 'b.mp4')}: Video, bleibt liegen (h264 1x1)",
+                "  c.wav: nicht lesbar, bleibt liegen"])
+            with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(cli, "LEFT_ALONE_SHOWN", 1):
+                cli.show_left_alone(rows, set(), [root])
+            self.assertIn("und 2 weitere", out.getvalue())
+
     def test_undo_brings_original_back_and_removes_mp3(self):
         with tempfile.TemporaryDirectory() as root:
             source = os.path.join(root, "a.flac")
@@ -120,6 +134,8 @@ class RealConversion(unittest.TestCase):
             other.write("kein Ton")
         preview = self.run_convert(False)
         self.assertIn("Geprüft: 5 Dateien. Umwandeln: 4", preview)
+        # Im Protokoll steht jede liegengebliebene Datei mit Grund
+        self.assertIn("Nicht umgewandelt:\n  film.mp4: Video, bleibt liegen (h264 320x240)", preview)
         self.assertIn("Videos, die liegen bleiben: 1", preview)
         self.assertFalse(os.path.exists(convert.target_for(flac)))
 

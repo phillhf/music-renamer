@@ -290,6 +290,7 @@ Ein eigenes Werkzeug, unabhängig von den drei Schritten. Du kannst es jederzeit
 | Datei ohne Tonspur | bleibt liegen |
 | Datei, die sich nicht lesen lässt | bleibt liegen |
 | Daneben liegt schon eine MP3 mit gleichem Namen | bleibt liegen |
+| Zwei Dateien ergäben dieselbe MP3, etwa `Lied.wav` und `Lied.m4a` | die erste wird umgewandelt, die zweite bleibt liegen |
 
 Ein Cover zählt nicht als Video, denn es ist ein einzelnes Bild. Ein Film besteht aus vielen Bildern. Deshalb wird eine M4A mit Cover umgewandelt und ein MP4-Video nicht, auch wenn beide auf `.mp4` enden könnten.
 
@@ -297,7 +298,7 @@ Ein Cover zählt nicht als Video, denn es ist ein einzelnes Bild. Ein Film beste
 
 1. Wähle oben bei **Ordner** den Ordner. Bleibt das Feld leer, nimmt das Programm die Sammlung. Unterordner werden mitgenommen.
 2. Wähle die **Qualität**. Standard ist die beste variable Bitrate (V0, etwa 245 kbit/s). Mit 192 kbit/s werden die Dateien kleiner.
-3. Klick **Prüfen und ausführen**. Die Prüfansicht zeigt alle Dateien, die umgewandelt werden. Was liegen bleibt, steht im Protokoll und im Bericht `umwandeln.csv`.
+3. Klick **Prüfen und ausführen**. Die Prüfansicht zeigt alle Dateien, die umgewandelt werden. Jede Datei, die liegen bleibt, steht mit Grund im Protokoll unter **Nicht umgewandelt**, etwa `Konzert.mp4: Video, bleibt liegen (h264 1920x1080)` oder `Lied.wav: MP3 gibt es schon, bleibt liegen (Lied.mp3 gibt es schon)`. Mehr als 200 solcher Dateien stehen nur im Bericht `umwandeln.csv`. Scheitert eine Umwandlung, steht der Grund im Protokoll unter „Fehler bei …“.
 4. Bestätige mit **Ausgewählte ausführen**.
 
 **Was mit den Dateien passiert:**

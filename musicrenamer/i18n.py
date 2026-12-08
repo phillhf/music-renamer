@@ -99,6 +99,8 @@ EN = {
     "Umgewandelt: {done}, fehlgeschlagen: {failed}.": "Converted: {done}, failed: {failed}.",
     "Umwandeln: {path}": "Converting: {path}",
     "Video, bleibt liegen": "Video, left alone",
+    "Nicht umgewandelt:": "Not converted:",
+    "  … und {count} weitere, alle stehen im Bericht.": "  … and {count} more, all are in the report.",
     "Wandelt FLAC, M4A, WAV, OGG, WMA und andere Audiodateien in MP3 um. Vorher wird jede Datei geprüft: Hat sie ein bewegtes Bild, ist sie ein Video und bleibt liegen. Ein eingebettetes Cover zählt nicht als Video. Tags und Cover werden übernommen. Das Werkzeug hängt nicht an den drei Schritten und lässt sich jederzeit auf jeden Ordner anwenden.": "Converts FLAC, M4A, WAV, OGG, WMA and other audio files to MP3. Every file is checked first: if it has moving pictures it is a video and is left alone. An embedded cover does not count as video. Tags and covers are kept. The tool does not depend on the three steps and can be used on any folder at any time.",
     "Zum Umwandeln fehlt ffmpeg. Windows: Setup erneut starten. Linux: sudo apt install ffmpeg. Mac: brew install ffmpeg.": "Converting needs ffmpeg. Windows: run the setup again. Linux: sudo apt install ffmpeg. Mac: brew install ffmpeg.",
     "fertig: {path} ({seconds} s)": "done: {path} ({seconds} s)",

@@ -612,6 +612,25 @@ def cmd_genres(args):
     write_genres(changes)
 
 
+LEFT_ALONE_SHOWN = 200
+
+
+def show_left_alone(rows, ready, paths):
+    """Jede Datei, die liegen bleibt, mit Grund im Protokoll; der Bericht hat dann nur noch Ergänzungen."""
+    left = [r for r in rows if r["Datei"] not in ready]
+    if not left:
+        return
+    folders = [os.path.abspath(p) for p in paths if os.path.isdir(p)]
+    base = folders[0] if len(folders) == 1 else None
+    print(t("Nicht umgewandelt:"))
+    for row in left[:LEFT_ALONE_SHOWN]:
+        name = os.path.relpath(row["Datei"], base) if base else row["Datei"]
+        hint = f" ({row['Hinweis']})" if row["Hinweis"] else ""
+        print(f"  {name}: {row['Prüfung']}{hint}")
+    if len(left) > LEFT_ALONE_SHOWN:
+        print(t("  … und {count} weitere, alle stehen im Bericht.", count=len(left) - LEFT_ALONE_SHOWN))
+
+
 def cmd_convert(args):
     """Wandelt Audiodateien nach MP3 um; unabhängig von den drei Schritten."""
     ffmpeg, ffprobe = convert.tools()
@@ -626,6 +645,7 @@ def cmd_convert(args):
     videos = sum(1 for r in rows if r["Prüfung"] == t("Video, bleibt liegen"))
     print(t("Geprüft: {total} Dateien. Umwandeln: {ready}. Videos, die liegen bleiben: {videos}. Aus anderen Gründen liegen: {other}.",
             total=len(rows), ready=len(ready), videos=videos, other=len(rows) - len(ready) - videos))
+    show_left_alone(rows, {path for path, _ in ready}, args.dateien)
     print(t("Bericht: {path}", path=report))
     if not args.apply:
         print(t("Vorschau: nichts geändert."))
