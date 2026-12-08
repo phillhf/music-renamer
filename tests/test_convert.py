@@ -204,6 +204,37 @@ class RealConversion(unittest.TestCase):
         suffix = ".exe" if os.name == "nt" else ""
         self.convert_many_kinds(os.path.join(folder, "ffmpeg" + suffix), os.path.join(folder, "ffprobe" + suffix))
 
+    def serato_wav(self, seconds=6):
+        """WAV wie aus Serato: fmt, Cue-Punkte, Ton, ID3-Abschnitt mit GEOB-Frames; Abschnitte aus einer echten Datei."""
+        pcm = subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", f"sine=duration={seconds}", "-ac", "2",
+                              "-ar", "44100", "-f", "s16le", "pipe:1"], capture_output=True, check=True).stdout
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "daten")
+        cue = open(os.path.join(folder, "serato-cue.bin"), "rb").read()
+        id3 = open(os.path.join(folder, "serato-id3.bin"), "rb").read()
+        import struct
+        fmt = b"fmt " + struct.pack("<IHHIIHH", 16, 1, 2, 44100, 176400, 4, 16)
+        body = b"WAVE" + fmt + cue + b"data" + struct.pack("<I", len(pcm)) + pcm + id3
+        path = os.path.join(self.root, "2002 02 Künstler - Titel, Titel [00m06s].wav")
+        with open(path, "wb") as out:
+            out.write(b"RIFF" + struct.pack("<I", len(body)) + body)
+        return path
+
+    def convert_serato(self, ffmpeg, ffprobe):
+        path = self.serato_wav()
+        print(convert.probe(path, ffprobe))
+        with mock.patch.object(convert, "tools", return_value=(ffmpeg, ffprobe)):
+            output = self.run_convert(True)
+        self.assertTrue(os.path.exists(convert.target_for(path)), output)
+
+    def test_wav_from_serato(self):
+        self.convert_serato(FFMPEG, FFPROBE)
+
+    @unittest.skipUnless(os.environ.get("SHIPPED_FFMPEG"), "braucht das mitgelieferte ffmpeg")
+    def test_wav_from_serato_with_the_shipped_ffmpeg(self):
+        folder = os.environ["SHIPPED_FFMPEG"]
+        suffix = ".exe" if os.name == "nt" else ""
+        self.convert_serato(os.path.join(folder, "ffmpeg" + suffix), os.path.join(folder, "ffprobe" + suffix))
+
     def test_two_files_for_the_same_mp3_convert_only_one(self):
         first, second = self.make("Lied.flac"), self.make("Lied.m4a", "-c:a", "aac")
         output = self.run_convert(True)
