@@ -79,6 +79,14 @@ class Detection(unittest.TestCase):
                 cli.show_left_alone(rows, set(), [root])
             self.assertIn("und 2 weitere", out.getvalue())
 
+    def test_target_folder_keeps_subfolders(self):
+        root, dest = os.path.join("x", "Musik"), os.path.join("y", "MP3")
+        self.assertEqual(convert.target_for(os.path.join(root, "A", "b.flac")), os.path.join(root, "A", "b.mp3"))
+        self.assertEqual(convert.target_for(os.path.join(root, "A", "b.flac"), dest, root), os.path.join(dest, "A", "b.mp3"))
+        # Einzelne Dateien von irgendwo landen direkt im Zielordner
+        self.assertEqual(convert.target_for(os.path.join("z", "c.wav"), dest, root), os.path.join(dest, "c.mp3"))
+        self.assertEqual(convert.target_for(os.path.join("z", "c.wav"), dest), os.path.join(dest, "c.mp3"))
+
     def test_undo_brings_original_back_and_removes_mp3(self):
         with tempfile.TemporaryDirectory() as root:
             source = os.path.join(root, "a.flac")
@@ -236,6 +244,30 @@ class RealConversion(unittest.TestCase):
         folder = os.environ["SHIPPED_FFMPEG"]
         suffix = ".exe" if os.name == "nt" else ""
         self.convert_serato(os.path.join(folder, "ffmpeg" + suffix), os.path.join(folder, "ffprobe" + suffix))
+
+    def test_into_target_folder_originals_stay(self):
+        flac = self.make(os.path.join("Album", "song.flac"))
+        wav = self.make("raw.wav")
+        dest = os.path.join(self.tmp.name, "MP3")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            cli.cmd_convert(Namespace(dateien=[self.root], apply=True, ziel=dest, qualitaet="v0", originale_behalten=False))
+        for source, mp3 in ((flac, os.path.join(dest, "Album", "song.mp3")), (wav, os.path.join(dest, "raw.mp3"))):
+            self.assertTrue(os.path.exists(source), out.getvalue())
+            self.assertEqual(convert.probe(mp3, FFPROBE)["kind"], "audio")
+        self.assertFalse(os.path.exists(os.path.join(self.root, convert.ORIGINALS)))
+        # Zweiter Lauf: schon vorhandene MP3s bleiben, nichts wird doppelt umgewandelt
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            cli.cmd_convert(Namespace(dateien=[self.root], apply=True, ziel=dest))
+        self.assertIn("Umwandeln: 0", out.getvalue())
+        # Eine einzelne Datei von außerhalb landet direkt im Zielordner
+        single = self.make(os.path.join("..", "einzeln.wav"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.cmd_convert(Namespace(dateien=[single], apply=True, ziel=dest))
+        self.assertTrue(os.path.exists(os.path.join(dest, "einzeln.mp3")))
+        self.assertTrue(os.path.exists(single))
+        journal.undo_last(cli.DATA_DIR)
+        self.assertFalse(os.path.exists(os.path.join(dest, "einzeln.mp3")))
+        self.assertTrue(os.path.exists(single))
 
     def test_two_files_for_the_same_mp3_convert_only_one(self):
         first, second = self.make("Lied.flac"), self.make("Lied.m4a", "-c:a", "aac")

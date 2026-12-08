@@ -109,26 +109,33 @@ def worth_probing(name):
     return not (base.startswith(".") or base.endswith(SKIPPED))
 
 
-def target_for(path):
-    return os.path.splitext(path)[0] + ".mp3"
+def target_for(path, dest=None, root=None):
+    """Wohin die MP3 kommt: neben das Original oder in den Zielordner, dort mit denselben Unterordnern."""
+    if not dest:
+        return os.path.splitext(path)[0] + ".mp3"
+    inside = root and os.path.normcase(os.path.abspath(path)).startswith(os.path.normcase(os.path.abspath(root)) + os.sep)
+    relative = os.path.relpath(path, root) if inside else os.path.basename(path)
+    return os.path.join(dest, os.path.splitext(relative)[0] + ".mp3")
 
 
-def check(paths, ffprobe):
-    """Prüft jede Datei; liefert (umwandelbar, Bericht)."""
+def check(paths, ffprobe, dest=None, root=None):
+    """Prüft jede Datei; liefert (umwandelbar, Bericht). In info steht auch, wohin die MP3 kommt."""
     ready, rows, claimed = [], [], {}
     for number, path in enumerate(paths, 1):
         job.step(number, len(paths), t("Dateien prüfen"))
         job.detail(t("Prüfen: {path}", path=path))
         info = probe(path, ffprobe)
-        target = os.path.normcase(target_for(path))
-        if info["kind"] == "audio" and os.path.exists(target_for(path)):
-            info = {**info, "kind": "vorhanden", "reason": t("{name} gibt es schon", name=os.path.basename(target_for(path)))}
+        mp3 = target_for(path, dest, root)
+        target = os.path.normcase(mp3)
+        if info["kind"] == "audio" and os.path.exists(mp3):
+            info = {**info, "kind": "vorhanden", "reason": t("{name} gibt es schon", name=os.path.basename(mp3))}
         elif info["kind"] == "audio" and target in claimed:
             # Lied.m4a und Lied.wav im selben Ordner ergäben beide Lied.mp3
             info = {**info, "kind": "vorhanden", "reason": t("{name} entsteht schon aus {other}", name=os.path.basename(
-                target_for(path)), other=os.path.basename(claimed[target]))}
+                mp3), other=os.path.basename(claimed[target]))}
         elif info["kind"] == "audio":
             claimed[target] = path
+            info = {**info, "target": mp3}
         verdict = {"audio": t("wird umgewandelt"), "video": t("Video, bleibt liegen"), "stumm": t("keine Tonspur, bleibt liegen"),
                    "defekt": t("nicht lesbar, bleibt liegen"), "vorhanden": t("MP3 gibt es schon, bleibt liegen")}[info["kind"]]
         details = info.get("reason") or f"{info['codec']}, {round(info['duration'])} s" + (", Cover" if info.get("cover") else "")
@@ -144,7 +151,8 @@ def check(paths, ffprobe):
 
 def convert_file(path, info, ffmpeg, ffprobe, quality):
     """Wandelt eine Datei um und prüft das Ergebnis; liefert den Pfad der MP3."""
-    target = target_for(path)
+    target = info.get("target") or target_for(path)
+    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
     part = target + ".teil"
     command = [ffmpeg, "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", path, "-map", "0:a:0", "-vn",
                "-codec:a", "libmp3lame", *QUALITIES[quality], "-map_metadata", "0", "-id3v2_version", "3",

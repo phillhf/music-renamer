@@ -83,6 +83,7 @@ music-renamer-cli tags "/mnt/nas/Meine Musik"
 | `--ziel ORDNER` | `umbenennen` | verschiebt alle benennbaren Dateien in diesen Ordner |
 | `--zeitraum N` | `umbenennen` | Jahre je `{zeitraum}`, Standard 5 |
 | `--qualitaet WERT` | `umwandeln` | `v0` (Standard), `320`, `256` oder `192` |
+| `--ziel ORDNER` | `umwandeln` | legt die MP3s in diesen Ordner, mit denselben Unterordnern; die Originale bleiben, wo sie sind |
 | `--originale-behalten` | `umwandeln` | lässt die Originale liegen, statt sie zu verschieben |
 | `-h`, `--help` | alle | zeigt die Hilfe |
 
@@ -344,13 +345,14 @@ Bericht: `umbenennen-vorschau.csv`.
 Wandelt jede Audiodatei nach MP3 um, egal welches Format oder welche Endung. Vorher prüft ffprobe jede Datei außer MP3, Bildern, Texten, Playlisten und Archiven: Hat sie ein bewegtes Bild, ist sie ein Video und bleibt liegen. Hat sie keinen Ton, bleibt sie ebenfalls liegen. Ein eingebettetes Cover zählt nicht als Video. Der Befehl hängt nicht an einer Sammlung.
 
 ```bash
-music-renamer-cli umwandeln ORDNER oder DATEIEN [--apply] [--qualitaet v0|320|256|192] [--originale-behalten]
+music-renamer-cli umwandeln ORDNER oder DATEIEN [--apply] [--ziel ORDNER] [--qualitaet v0|320|256|192] [--originale-behalten]
 ```
 
 | Option | Wirkung |
 |---|---|
 | `--apply` | wandelt wirklich um. Ohne sie wird nur geprüft und der Bericht `umwandeln.csv` geschrieben |
 | `--qualitaet WERT` | `v0` ist die beste variable Bitrate und Standard, `320`, `256` und `192` sind feste Bitraten |
+| `--ziel ORDNER` | legt die MP3s in diesen Ordner, mit denselben Unterordnern wie im angegebenen Ordner. Die Originale bleiben dann, wo sie sind, und am Ziel vorhandene MP3s werden übersprungen |
 | `--originale-behalten` | lässt die Originale liegen. Ohne diese Option wandern sie nach `Originale vor dem Umwandeln` im angegebenen Ordner |
 
 Die MP3 entsteht neben dem Original mit gleichem Namen. Tags und Cover werden übernommen, jede MP3 wird nach dem Umwandeln auf ihre Länge geprüft. MP3-Dateien und Dateien, neben denen schon eine gleichnamige MP3 liegt, bleiben unberührt. `undo` holt die Originale zurück und entfernt die MP3.

@@ -639,7 +639,10 @@ def cmd_convert(args):
     if not candidates:
         print(t("Keine Dateien zum Umwandeln gefunden. MP3-Dateien bleiben, wie sie sind."))
         return
-    ready, rows = convert.check(candidates, ffprobe)
+    folders = [p for p in args.dateien if os.path.isdir(p)]
+    root = os.path.abspath(folders[0]) if len(folders) == 1 else None
+    dest = os.path.abspath(args.ziel) if getattr(args, "ziel", None) else None
+    ready, rows = convert.check(candidates, ffprobe, dest, root)
     columns = ("Datei", "Format", "Sekunden", "Prüfung", "Hinweis")
     report = write_report("umwandeln.csv", columns, [[r[c] for c in columns] for r in rows])
     videos = sum(1 for r in rows if r["Prüfung"] == t("Video, bleibt liegen"))
@@ -657,12 +660,12 @@ def cmd_convert(args):
         print(t("Keine Änderungen nötig."))
         return
     chosen = {r["Datei"] for r in chosen}
-    folders = [p for p in args.dateien if os.path.isdir(p)]
-    root = os.path.abspath(folders[0]) if len(folders) == 1 else None
+    # Mit Zielordner wird kopiert: die Originale bleiben, wo sie sind
+    keep = bool(dest) or getattr(args, "originale_behalten", False)
     journal = journaling.Journal(DATA_DIR, "umwandeln")
     try:
         convert.convert_all([item for item in ready if item[0] in chosen], ffmpeg, ffprobe,
-                            getattr(args, "qualitaet", "v0"), getattr(args, "originale_behalten", False), root, journal)
+                            getattr(args, "qualitaet", "v0"), keep, root, journal)
     finally:
         journal.close()
 
@@ -758,6 +761,7 @@ def main():
     converter.add_argument("--apply", action="store_true", help="wirklich umwandeln")
     converter.add_argument("--qualitaet", choices=list(convert.QUALITIES), default="v0",
                            help="v0 (Standard, beste variable Bitrate), 320, 256 oder 192 kbit/s")
+    converter.add_argument("--ziel", help="legt die MP3s in diesen Ordner, mit denselben Unterordnern; die Originale bleiben, wo sie sind")
     converter.add_argument("--originale-behalten", action="store_true",
                            help=f'Originale liegen lassen statt nach "{convert.ORIGINALS}" verschieben')
     converter.set_defaults(handler=cmd_convert)

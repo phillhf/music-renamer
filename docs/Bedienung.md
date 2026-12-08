@@ -277,7 +277,7 @@ Gut zu wissen:
 
 ## Nach MP3 umwandeln
 
-Ein eigenes Werkzeug, unabhängig von den drei Schritten. Du kannst es jederzeit auf jeden Ordner anwenden, vorher, nachher oder ganz ohne Sammlung. Es steht links unten unter **Nach MP3 umwandeln**.
+Ein eigenes Werkzeug, unabhängig von den drei Schritten. Es wandelt die Sammlung oben um oder einzelne Dateien, die du hineinziehst. Es steht links unten unter **Nach MP3 umwandeln**.
 
 **Was umgewandelt wird:** jede Datei mit Ton, die kein Video ist, egal welches Format oder welche Endung: FLAC, M4A, AAC, WAV, AIFF, OGG, Opus, WMA, APE, WavPack und alles andere, was ffmpeg lesen kann. Auch Dateien mit unbekannter Endung werden geprüft. MP3-Dateien bleiben, wie sie sind. Bilder, Texte, Playlisten und Archive werden gar nicht erst geprüft, und eine unbekannte Datei ohne Ton taucht nicht im Bericht auf.
 
@@ -289,31 +289,29 @@ Ein eigenes Werkzeug, unabhängig von den drei Schritten. Du kannst es jederzeit
 | Ton mit bewegtem Bild, etwa ein Musikvideo als MP4 | **Video, bleibt liegen** |
 | Datei ohne Tonspur | bleibt liegen |
 | Datei, die sich nicht lesen lässt | bleibt liegen |
-| Daneben liegt schon eine MP3 mit gleichem Namen | bleibt liegen |
+| Am Ziel liegt schon eine MP3 mit gleichem Namen | bleibt liegen |
 | Zwei Dateien ergäben dieselbe MP3, etwa `Lied.wav` und `Lied.m4a` | die erste wird umgewandelt, die zweite bleibt liegen |
 
 Ein Cover zählt nicht als Video, denn es ist ein einzelnes Bild. Ein Film besteht aus vielen Bildern. Deshalb wird eine M4A mit Cover umgewandelt und ein MP4-Video nicht, auch wenn beide auf `.mp4` enden könnten.
 
-**So gehst du vor:**
+**Die ganze Sammlung umwandeln:**
 
-1. Wähle oben bei **Ordner oder Dateien**, was umgewandelt werden soll:
-   - **Ordner ...** nimmt einen ganzen Ordner mit allen Unterordnern.
-   - **Dateien ...** nimmt nur die Dateien, die du im Dialog markierst. Mehrere markierst du mit Strg (Mac: Cmd) oder Umschalt.
-   - **Am schnellsten für einzelne Dateien:** Zieh sie in das große Feld unten auf der Seite oder klick darauf und wähle sie aus. Sie werden sofort geprüft, dann zeigt die Prüfansicht die Liste, und mit **Ausgewählte ausführen** wird umgewandelt. Auf dieser Seite wird beim Ablegen nichts umbenannt.
-   - Bleibt das Feld leer, nimmt das Programm die Sammlung.
+1. Wähle oben die **Sammlung**, wie für die drei Schritte.
+2. Wähle auf der Seite **Nach MP3 umwandeln** einen **Zielordner**. Dorthin kommen die MP3s, mit denselben Unterordnern wie in der Sammlung. Bleibt das Feld leer, kommt jede MP3 neben ihr Original.
+3. Wähle die **Qualität**. Standard ist die beste variable Bitrate (V0, etwa 245 kbit/s). Mit 192 kbit/s werden die Dateien kleiner.
+4. Klick **Umwandeln**. Fertig, eine Vorschau oder Bestätigung gibt es nicht.
 
-   Bei einzeln gewählten Dateien landen die Originale im Ordner „Originale vor dem Umwandeln“ neben der jeweiligen Datei.
-2. Wähle die **Qualität**. Standard ist die beste variable Bitrate (V0, etwa 245 kbit/s). Mit 192 kbit/s werden die Dateien kleiner.
-3. Klick **Prüfen und ausführen**. Die Prüfansicht zeigt alle Dateien, die umgewandelt werden. Jede Datei, die liegen bleibt, steht mit Grund im Protokoll unter **Nicht umgewandelt**, etwa `Konzert.mp4: Video, bleibt liegen (h264 1920x1080)` oder `Lied.wav: MP3 gibt es schon, bleibt liegen (Lied.mp3 gibt es schon)`. Mehr als 200 solcher Dateien stehen nur im Bericht `umwandeln.csv`. Scheitert eine Umwandlung, steht der Grund im Protokoll unter „Fehler bei …“.
-4. Bestätige mit **Ausgewählte ausführen**.
+Zielordner und Qualität merkt sich das Programm. Beim nächsten Mal reicht also ein Klick auf **Umwandeln**. MP3s, die es am Ziel schon gibt, werden übersprungen, umgewandelt wird nur, was neu dazugekommen ist.
+
+**Einzelne Dateien umwandeln:** Zieh sie in das große Feld unten auf der Seite. Sie werden sofort umgewandelt und landen direkt im Zielordner, ohne Unterordner. Ist kein Zielordner gewählt, landen sie neben dem Original. Klickst du auf das Feld, kannst du die Dateien auch in einem Dialog auswählen. Auf dieser Seite wird beim Ablegen nichts umbenannt.
 
 **Was mit den Dateien passiert:**
 
-- Die MP3 entsteht im selben Ordner mit demselben Namen, aus `Song.flac` wird `Song.mp3`.
-- Tags und Cover werden übernommen.
-- Jede MP3 wird nach dem Umwandeln geprüft. Ist sie kürzer als das Original, etwa weil der Datenträger voll war, wird sie verworfen und das Original bleibt unverändert.
-- Die Originale wandern in den Ordner **Originale vor dem Umwandeln**, mit denselben Unterordnern. Gelöscht wird nichts. Die drei Schritte lassen diesen Ordner aus, er zählt nicht zur Sammlung. Setzt du das Häkchen **Originale an ihrem Platz lassen**, bleiben sie neben der MP3 liegen.
-- Im **Verlauf** lässt sich alles zurücknehmen: Die Originale kommen zurück, die MP3 werden entfernt.
+- Aus `Song.flac` wird `Song.mp3`. Tags und Cover werden übernommen.
+- Die Originale bleiben unverändert an ihrem Platz. Gelöscht oder verschoben wird nichts.
+- Jede MP3 wird nach dem Umwandeln geprüft. Ist sie kürzer als das Original, etwa weil der Datenträger voll war, wird sie verworfen.
+- Jede Datei, die liegen bleibt, steht mit Grund im Protokoll unter **Nicht umgewandelt**, etwa `Konzert.mp4: Video, bleibt liegen (h264 1920x1080)`. Mehr als 200 solcher Dateien stehen nur im Bericht `umwandeln.csv`. Scheitert eine Umwandlung, steht der Grund im Protokoll unter „Fehler bei …“.
+- Im **Verlauf** lässt sich alles zurücknehmen, dann werden die MP3s wieder entfernt.
 
 **Gut zu wissen:**
 

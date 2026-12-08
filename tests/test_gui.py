@@ -284,46 +284,44 @@ class Navigation(unittest.TestCase):
         self.assertIs(run.call_args[0][0], cli.cmd_forget)
         self.assertIn("Noch nicht ausgeführt", self.app.nav_texts["tags"].get())
 
-    def test_convert_single_files_chosen_or_dropped(self):
+    def test_convert_collection_into_target_with_one_button(self):
         self.app._go(gui.CONVERT)
-        self.app.convert_folder.set("")
+        self.app.convert_target.set("D:/MP3")
+        with mock.patch.object(self.app, "_run_background") as run:
+            self.app._convert_collection()
+        command, args = run.call_args[0]
+        self.assertIs(command, cli.cmd_convert)
+        # Die Sammlung oben, ohne Vorschau und ohne Prüfansicht, Originale bleiben
+        self.assertEqual((args.dateien, args.ziel, args.apply, args.originale_behalten), (["C:/Musik"], "D:/MP3", True, True))
+        self.assertIsNone(getattr(args, "review", None))
+        self.assertEqual(self.saved["umwandeln_ziel"], "D:/MP3")
+        self.app.folder.set("")
+        with mock.patch.object(gui.messagebox, "showinfo") as info, mock.patch.object(self.app, "_run_background") as run:
+            self.app._convert_collection()
+        self.assertTrue(info.called)
+        self.assertFalse(run.called)
+        self.app.convert_target.set("")
+
+    def test_convert_single_files_dropped_or_clicked(self):
+        self.app._go(gui.CONVERT)
+        self.app.convert_target.set("D:/MP3")
         with tempfile.TemporaryDirectory() as root:
             files = [os.path.join(root, "a.wav"), os.path.join(root, "b.mp4")]
-
-            def targets():
-                with mock.patch.object(self.app, "_run_background") as run:
-                    self.app._convert(False)
-                self.assertIs(run.call_args[0][0], cli.cmd_convert)
-                return run.call_args[0][1].dateien
-
-            # Ohne Auswahl die Sammlung
-            self.assertEqual(targets(), ["C:/Musik"])
-            with mock.patch.object(gui.filedialog, "askopenfilenames", return_value=files):
-                self.app._choose_convert_files()
-            self.assertEqual(self.app.convert_folder.get(), "; ".join(map(os.path.normpath, files)))
-            self.assertEqual(targets(), [os.path.normpath(f) for f in files])
-            # Einzelne Dateien merkt sich das Programm nicht als Ordner
-            self.assertEqual(self.saved["umwandeln_ordner"], "")
-            # Wer das Feld selbst ändert, meint wieder einen Ordner
-            self.app.convert_folder.set(root)
-            self.assertEqual(targets(), [root])
-
             # Abgelegt auf der Umwandeln-Seite: wird gleich umgewandelt, nichts wird umbenannt
-            for dropped in (files[0], root):
-                event = SimpleNamespace(data=self.app.tk.call("list", dropped), action="copy")
-                with mock.patch.object(self.app, "_run_background") as run:
-                    self.app._drop(event)
-                self.assertIs(run.call_args[0][0], cli.cmd_convert)
-                self.assertEqual(run.call_args[0][1].dateien, [os.path.normpath(dropped)])
-                self.assertTrue(run.call_args[0][1].apply)
+            event = SimpleNamespace(data=self.app.tk.call("list", *files), action="copy")
+            with mock.patch.object(self.app, "_run_background") as run:
+                self.app._drop(event)
+            command, args = run.call_args[0]
+            self.assertIs(command, cli.cmd_convert)
+            self.assertEqual((args.dateien, args.ziel, args.apply), ([os.path.normpath(f) for f in files], "D:/MP3", True))
             # Das Ablagefeld lässt sich auch anklicken, falls Ziehen nicht geht
             self.assertIs(self.app.convert_drop.master, self.app.pages[gui.CONVERT])
-            with mock.patch.object(gui.filedialog, "askopenfilenames", return_value=files), \
+            with mock.patch.object(gui.filedialog, "askopenfilenames", return_value=files[:1]), \
                     mock.patch.object(self.app, "_run_background") as run:
                 self.app.convert_drop.event_generate("<Button-1>")
                 self.app.update()
-            self.assertEqual(run.call_args[0][1].dateien, [os.path.normpath(f) for f in files])
-        self.app.convert_folder.set("")
+            self.assertEqual(run.call_args[0][1].dateien, [os.path.normpath(files[0])])
+        self.app.convert_target.set("")
 
     def test_quick_rename_has_its_own_page(self):
         self.assertIs(self.app.drop_zone.master, self.app.pages[gui.QUICK])
