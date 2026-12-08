@@ -67,17 +67,28 @@ class Detection(unittest.TestCase):
 
     def test_protocol_says_why_files_are_left_alone(self):
         with tempfile.TemporaryDirectory() as root:
-            row = lambda name, verdict, hint="": {"Datei": os.path.join(root, name), "Prüfung": verdict, "Hinweis": hint}
-            rows = [row("a.flac", "wird umgewandelt"), row(os.path.join("Live", "b.mp4"), "Video, bleibt liegen", "h264 1x1"),
-                    row("c.wav", "nicht lesbar, bleibt liegen")]
+            row = lambda name, why="": {"Datei": os.path.join(root, name), "Grund": why}
+            rows = [row("a.flac"), row(os.path.join("Live", "b.mp4"), "das ist ein Video, Videos wandle ich nicht um."),
+                    row("c.wav", "die Datei lässt sich nicht lesen.")]
             with contextlib.redirect_stdout(io.StringIO()) as out:
-                cli.show_left_alone(rows, {os.path.join(root, "a.flac")}, [root])
+                self.assertEqual(cli.show_left_alone(rows, {os.path.join(root, "a.flac")}, root, "b.csv"), 2)
             self.assertEqual(out.getvalue().splitlines(), [
-                "Nicht umgewandelt:", f"  {os.path.join('Live', 'b.mp4')}: Video, bleibt liegen (h264 1x1)",
-                "  c.wav: nicht lesbar, bleibt liegen"])
+                f"✘ Nicht umgewandelt: {os.path.join('Live', 'b.mp4')} – das ist ein Video, Videos wandle ich nicht um.",
+                "✘ Nicht umgewandelt: c.wav – die Datei lässt sich nicht lesen."])
             with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(cli, "LEFT_ALONE_SHOWN", 1):
-                cli.show_left_alone(rows, set(), [root])
-            self.assertIn("und 2 weitere", out.getvalue())
+                cli.show_left_alone(rows, set(), root, "b.csv")
+            self.assertIn("und 2 weitere, alle stehen im Bericht b.csv", out.getvalue())
+
+    def test_summary_says_what_came_out_and_where(self):
+        def summary(*values):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                cli.convert_summary(*values)
+            return out.getvalue().strip()
+        self.assertEqual(summary(1, 2, 1, "D:\\MP3"), "Fertig: 1 Datei umgewandelt, sie liegt in D:\\MP3. "
+                                                       "2 nicht umgewandelt, 1 fehlgeschlagen, die Gründe stehen oben.")
+        self.assertEqual(summary(3, 0, 0, None), "Fertig: 3 Dateien umgewandelt, sie liegen neben ihren Originalen.")
+        self.assertEqual(summary(0, 1, 0, None), "Fertig: keine Datei umgewandelt. 1 nicht umgewandelt, die Gründe stehen oben.")
+        self.assertEqual(summary(2, 0, 0, None, True), "Abgebrochen: 2 Dateien umgewandelt, sie liegen neben ihren Originalen.")
 
     def test_target_folder_keeps_subfolders(self):
         root, dest = os.path.join("x", "Musik"), os.path.join("y", "MP3")
@@ -141,13 +152,19 @@ class RealConversion(unittest.TestCase):
         with open(os.path.join(self.root, "notizen.abc"), "w") as other:
             other.write("kein Ton")
         preview = self.run_convert(False)
-        self.assertIn("Geprüft: 5 Dateien. Umwandeln: 4", preview)
-        # Im Protokoll steht jede liegengebliebene Datei mit Grund
-        self.assertIn("Nicht umgewandelt:\n  film.mp4: Video, bleibt liegen (h264 320x240)", preview)
-        self.assertIn("Videos, die liegen bleiben: 1", preview)
+        # Im Protokoll steht jede Datei: was passieren würde oder warum nicht
+        self.assertIn("✘ Nicht umgewandelt: film.mp4 – das ist ein Video, Videos wandle ich nicht um.", preview)
+        self.assertEqual(preview.count("Würde umgewandelt: "), 4)
+        self.assertIn(f"Würde umgewandelt: raw.wav → {convert.target_for(wav)}", preview)
+        self.assertNotIn("notizen.abc", preview)
         self.assertFalse(os.path.exists(convert.target_for(flac)))
 
-        self.run_convert(True)
+        output = self.run_convert(True)
+        self.assertIn(f"✔ Umgewandelt: raw.wav → {convert.target_for(wav)} (das Original liegt jetzt in "
+                      f"{convert.originals_folder(wav, self.root)})", output)
+        self.assertIn(f"✔ Umgewandelt: {os.path.join('Album', 'song.flac')} → {convert.target_for(flac)}", output)
+        self.assertTrue(output.rstrip().endswith("Fertig: 4 Dateien umgewandelt, sie liegen neben ihren Originalen. "
+                                                 "1 nicht umgewandelt, die Gründe stehen oben."), output)
         for source in (flac, m4a, wav, rare):
             mp3 = convert.target_for(source)
             self.assertTrue(os.path.exists(mp3), mp3)
@@ -258,11 +275,15 @@ class RealConversion(unittest.TestCase):
         # Zweiter Lauf: schon vorhandene MP3s bleiben, nichts wird doppelt umgewandelt
         with contextlib.redirect_stdout(io.StringIO()) as out:
             cli.cmd_convert(Namespace(dateien=[self.root], apply=True, ziel=dest))
-        self.assertIn("Umwandeln: 0", out.getvalue())
+        self.assertIn(f"✘ Nicht umgewandelt: raw.wav – im Zielordner liegt schon {os.path.join(dest, 'raw.mp3')}, "
+                      "ich überschreibe nichts.", out.getvalue())
+        self.assertIn("Fertig: keine Datei umgewandelt. 2 nicht umgewandelt, die Gründe stehen oben.", out.getvalue())
         # Eine einzelne Datei von außerhalb landet direkt im Zielordner
         single = self.make(os.path.join("..", "einzeln.wav"))
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
             cli.cmd_convert(Namespace(dateien=[single], apply=True, ziel=dest))
+        self.assertIn(f"✔ Umgewandelt: einzeln.wav → {os.path.join(dest, 'einzeln.mp3')}\n"
+                      f"Fertig: 1 Datei umgewandelt, sie liegt in {dest}.", out.getvalue())
         self.assertTrue(os.path.exists(os.path.join(dest, "einzeln.mp3")))
         self.assertTrue(os.path.exists(single))
         journal.undo_last(cli.DATA_DIR)
@@ -274,7 +295,9 @@ class RealConversion(unittest.TestCase):
         output = self.run_convert(True)
         self.assertIn("Lied.mp3 entsteht schon aus Lied.flac", open(os.path.join(cli.REPORT_DIR, "umwandeln.csv"),
                                                                     encoding="utf-8-sig").read())
-        self.assertIn("fehlgeschlagen: 0", output)
+        self.assertIn("✘ Nicht umgewandelt: Lied.m4a – Lied.flac wird schon zu Lied.mp3, "
+                      "zwei Dateien können nicht dieselbe MP3 werden.", output)
+        self.assertNotIn("Fehlgeschlagen", output)
         self.assertEqual(convert.probe(convert.target_for(first), FFPROBE)["kind"], "audio")
         self.assertTrue(os.path.exists(second))
 

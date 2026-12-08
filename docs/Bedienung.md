@@ -310,7 +310,18 @@ Zielordner und Qualität merkt sich das Programm. Beim nächsten Mal reicht also
 - Aus `Song.flac` wird `Song.mp3`. Tags und Cover werden übernommen.
 - Die Originale bleiben unverändert an ihrem Platz. Gelöscht oder verschoben wird nichts.
 - Jede MP3 wird nach dem Umwandeln geprüft. Ist sie kürzer als das Original, etwa weil der Datenträger voll war, wird sie verworfen.
-- Jede Datei, die liegen bleibt, steht mit Grund im Protokoll unter **Nicht umgewandelt**, etwa `Konzert.mp4: Video, bleibt liegen (h264 1920x1080)`. Mehr als 200 solcher Dateien stehen nur im Bericht `umwandeln.csv`. Scheitert eine Umwandlung, steht der Grund im Protokoll unter „Fehler bei …“.
+- Im Protokoll steht für jede Datei eine Zeile: umgewandelt und wo die MP3 jetzt liegt, oder nicht umgewandelt und warum. Am Ende steht ein Satz mit dem Ergebnis:
+
+  ```
+  Nach MP3 umwandeln: C:\Musik → D:\MP3
+  ✘ Nicht umgewandelt: Live\Konzert.mp4 – das ist ein Video, Videos wandle ich nicht um.
+  ✘ Nicht umgewandelt: Song.wav – im Zielordner liegt schon D:\MP3\Song.mp3, ich überschreibe nichts.
+  ✔ Umgewandelt: Lied.wav → D:\MP3\Lied.mp3
+  ✘ Fehlgeschlagen: kaputt.wav – ffmpeg meldet: Invalid data found when processing input
+  Fertig: 1 Datei umgewandelt, sie liegt in D:\MP3. 2 nicht umgewandelt, 1 fehlgeschlagen, die Gründe stehen oben.
+  ```
+
+  Bleiben mehr als 200 Dateien liegen, stehen die übrigen im Bericht `umwandeln.csv`.
 - Im **Verlauf** lässt sich alles zurücknehmen, dann werden die MP3s wieder entfernt.
 
 **Gut zu wissen:**

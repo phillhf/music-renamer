@@ -615,49 +615,71 @@ def cmd_genres(args):
 LEFT_ALONE_SHOWN = 200
 
 
-def show_left_alone(rows, ready, paths):
-    """Jede Datei, die liegen bleibt, mit Grund im Protokoll; der Bericht hat dann nur noch Ergänzungen."""
+def show_left_alone(rows, ready, root, report):
+    """Jede Datei, die liegen bleibt, mit Grund in Alltagssprache im Protokoll."""
     left = [r for r in rows if r["Datei"] not in ready]
-    if not left:
-        return
-    folders = [os.path.abspath(p) for p in paths if os.path.isdir(p)]
-    base = folders[0] if len(folders) == 1 else None
-    print(t("Nicht umgewandelt:"))
     for row in left[:LEFT_ALONE_SHOWN]:
-        name = os.path.relpath(row["Datei"], base) if base else row["Datei"]
-        hint = f" ({row['Hinweis']})" if row["Hinweis"] else ""
-        print(f"  {name}: {row['Prüfung']}{hint}")
+        print(t("✘ Nicht umgewandelt: {name} – {reason}", name=convert.show_name(row["Datei"], root), reason=row["Grund"]))
     if len(left) > LEFT_ALONE_SHOWN:
-        print(t("  … und {count} weitere, alle stehen im Bericht.", count=len(left) - LEFT_ALONE_SHOWN))
+        print(t("  … und {count} weitere, alle stehen im Bericht {path}", count=len(left) - LEFT_ALONE_SHOWN, path=report))
+    return len(left)
+
+
+def convert_summary(done, skipped, failed, dest, cancelled=False):
+    """Ein Satz am Ende: was herausgekommen ist und wo es liegt."""
+    start = t("Abgebrochen") if cancelled else t("Fertig")
+    if not done:
+        text = t("{start}: keine Datei umgewandelt.", start=start)
+    elif done == 1:
+        text = t("{start}: 1 Datei umgewandelt, sie liegt {where}.", start=start,
+                 where=t("in {path}", path=dest) if dest else t("neben ihrem Original"))
+    else:
+        text = t("{start}: {count} Dateien umgewandelt, sie liegen {where}.", start=start, count=done,
+                 where=t("in {path}", path=dest) if dest else t("neben ihren Originalen"))
+    problems = []
+    if skipped:
+        problems.append(t("{count} nicht umgewandelt", count=skipped))
+    if failed:
+        problems.append(t("{count} fehlgeschlagen", count=failed))
+    if problems:
+        text += " " + ", ".join(problems) + t(", die Gründe stehen oben.")
+    print(text)
 
 
 def cmd_convert(args):
     """Wandelt Audiodateien nach MP3 um; unabhängig von den drei Schritten."""
     ffmpeg, ffprobe = convert.tools()
-    job.activity(t("Ordner durchsuchen"))
-    candidates = convert.find_candidates(args.dateien)
-    if not candidates:
-        print(t("Keine Dateien zum Umwandeln gefunden. MP3-Dateien bleiben, wie sie sind."))
-        return
     folders = [p for p in args.dateien if os.path.isdir(p)]
     root = os.path.abspath(folders[0]) if len(folders) == 1 else None
     dest = os.path.abspath(args.ziel) if getattr(args, "ziel", None) else None
+    source = root or (os.path.abspath(args.dateien[0]) if len(args.dateien) == 1 else t("{count} Dateien", count=len(args.dateien)))
+    print(t("Nach MP3 umwandeln: {source} → {target}", source=source, target=dest or t("neben die Originale")))
+    job.activity(t("Ordner durchsuchen"))
+    candidates = convert.find_candidates(args.dateien)
+    if not candidates:
+        if folders:
+            print(t("In {folder} gibt es keine Audiodateien außer MP3s, die bleiben, wie sie sind. Es gibt nichts umzuwandeln.",
+                    folder=", ".join(folders)))
+        else:
+            print(t("Die gewählten Dateien sind MP3s oder keine Audiodateien, es gibt nichts umzuwandeln."))
+        return
     ready, rows = convert.check(candidates, ffprobe, dest, root)
     columns = ("Datei", "Format", "Sekunden", "Prüfung", "Hinweis")
     report = write_report("umwandeln.csv", columns, [[r[c] for c in columns] for r in rows])
-    videos = sum(1 for r in rows if r["Prüfung"] == t("Video, bleibt liegen"))
-    print(t("Geprüft: {total} Dateien. Umwandeln: {ready}. Videos, die liegen bleiben: {videos}. Aus anderen Gründen liegen: {other}.",
-            total=len(rows), ready=len(ready), videos=videos, other=len(rows) - len(ready) - videos))
-    show_left_alone(rows, {path for path, _ in ready}, args.dateien)
-    print(t("Bericht: {path}", path=report))
+    skipped = show_left_alone(rows, {path for path, _ in ready}, root, report)
     if not args.apply:
-        print(t("Vorschau: nichts geändert."))
+        for path, info in ready:
+            print(t("Würde umgewandelt: {name} → {target}", name=convert.show_name(path, root), target=info["target"]))
+        print(t("Vorschau: nichts geändert. Bericht: {path}", path=report))
         return
     paths = {path for path, _ in ready}
     chosen = review(args, t("Nach MP3 umwandeln"), ("Datei", "Format", "Sekunden"), (),
                     [r for r in rows if r["Datei"] in paths])
     if not chosen:
-        print(t("Keine Änderungen nötig."))
+        if ready:
+            print(t("Nichts umgewandelt: In der Prüfansicht wurde nichts ausgewählt."))
+        else:
+            convert_summary(0, skipped, 0, dest)
         return
     chosen = {r["Datei"] for r in chosen}
     # Mit Zielordner wird kopiert: die Originale bleiben, wo sie sind
@@ -665,7 +687,8 @@ def cmd_convert(args):
     journal = journaling.Journal(DATA_DIR, "umwandeln")
     try:
         convert.convert_all([item for item in ready if item[0] in chosen], ffmpeg, ffprobe,
-                            getattr(args, "qualitaet", "v0"), keep, root, journal)
+                            getattr(args, "qualitaet", "v0"), keep, root, journal,
+                            lambda done, failed, cancelled: convert_summary(done, skipped, failed, dest, cancelled))
     finally:
         journal.close()
 

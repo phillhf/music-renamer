@@ -127,15 +127,28 @@ def check(paths, ffprobe, dest=None, root=None):
         info = probe(path, ffprobe)
         mp3 = target_for(path, dest, root)
         target = os.path.normcase(mp3)
+        why = ""
         if info["kind"] == "audio" and os.path.exists(mp3):
             info = {**info, "kind": "vorhanden", "reason": t("{name} gibt es schon", name=os.path.basename(mp3))}
+            why = (t("im Zielordner liegt schon {mp3}, ich überschreibe nichts.", mp3=mp3) if dest else
+                   t("daneben liegt schon {mp3}, ich überschreibe nichts.", mp3=os.path.basename(mp3)))
         elif info["kind"] == "audio" and target in claimed:
             # Lied.m4a und Lied.wav im selben Ordner ergäben beide Lied.mp3
             info = {**info, "kind": "vorhanden", "reason": t("{name} entsteht schon aus {other}", name=os.path.basename(
                 mp3), other=os.path.basename(claimed[target]))}
+            why = t("{other} wird schon zu {mp3}, zwei Dateien können nicht dieselbe MP3 werden.",
+                    other=os.path.basename(claimed[target]), mp3=os.path.basename(mp3))
         elif info["kind"] == "audio":
             claimed[target] = path
             info = {**info, "target": mp3}
+        elif info["kind"] == "video":
+            why = t("das ist ein Video, Videos wandle ich nicht um.")
+        elif info["kind"] == "stumm":
+            why = t("die Datei hat keine Tonspur.")
+        else:
+            problem = (info.get("reason") or "").strip().splitlines()
+            why = t("die Datei lässt sich nicht lesen ({reason}).", reason=problem[-1][:120]) if problem else \
+                t("die Datei lässt sich nicht lesen.")
         verdict = {"audio": t("wird umgewandelt"), "video": t("Video, bleibt liegen"), "stumm": t("keine Tonspur, bleibt liegen"),
                    "defekt": t("nicht lesbar, bleibt liegen"), "vorhanden": t("MP3 gibt es schon, bleibt liegen")}[info["kind"]]
         details = info.get("reason") or f"{info['codec']}, {round(info['duration'])} s" + (", Cover" if info.get("cover") else "")
@@ -143,7 +156,7 @@ def check(paths, ffprobe, dest=None, root=None):
         if info["kind"] in ("stumm", "defekt") and not path.lower().endswith(CANDIDATES):
             continue  # unbekannte Datei ohne Ton, etwa ein Dokument: gehört nicht in den Bericht
         rows.append({"Datei": path, "Format": info.get("codec", ""), "Prüfung": verdict, "Hinweis": info.get("reason", ""),
-                     "Sekunden": round(info.get("duration") or 0)})
+                     "Sekunden": round(info.get("duration") or 0), "Grund": why, "MP3": mp3})
         if info["kind"] == "audio":
             ready.append((path, info))
     return ready, rows
@@ -160,10 +173,11 @@ def convert_file(path, info, ffmpeg, ffprobe, quality):
     try:
         output = subprocess.run(command, capture_output=True, timeout=3600, creationflags=NO_WINDOW)
         if output.returncode != 0:
-            raise RuntimeError(output.stderr.decode("utf-8", "replace").strip()[-300:] or f"ffmpeg {output.returncode}")
+            message = output.stderr.decode("utf-8", "replace").strip().splitlines()
+            raise RuntimeError(t("ffmpeg meldet: {text}", text=message[-1][:200] if message else f"Fehler {output.returncode}"))
         result = probe(part, ffprobe)
         if result["kind"] != "audio" or abs(result["duration"] - info["duration"]) > MAX_DURATION_GAP:
-            raise RuntimeError(t("Ergebnis unvollständig: {got} statt {want} Sekunden",
+            raise RuntimeError(t("die MP3 war kürzer als das Original ({got} statt {want} Sekunden) und wurde verworfen.",
                                  got=round(result.get("duration") or 0), want=round(info["duration"])))
         _copy_tags(path, part)
         os.replace(part, target)
@@ -200,8 +214,14 @@ def originals_folder(path, root):
     return os.path.join(base, ORIGINALS, relative)
 
 
-def convert_all(ready, ffmpeg, ffprobe, quality, keep, root, journal):
-    """Wandelt parallel um; jede fertige Datei landet sofort im Verlauf."""
+def show_name(path, root):
+    """Kurzer Name fürs Protokoll: relativ zur Sammlung, sonst nur der Dateiname."""
+    inside = root and os.path.normcase(os.path.abspath(path)).startswith(os.path.normcase(os.path.abspath(root)) + os.sep)
+    return os.path.relpath(path, root) if inside else os.path.basename(path)
+
+
+def convert_all(ready, ffmpeg, ffprobe, quality, keep, root, journal, summary=None):
+    """Wandelt parallel um; jede fertige Datei landet sofort im Verlauf und mit Ziel im Protokoll."""
     workers = max(1, min(4, (os.cpu_count() or 2) // 2))
     count = {"done": 0, "failed": 0, "number": 0}
     started = {}
@@ -213,7 +233,7 @@ def convert_all(ready, ffmpeg, ffprobe, quality, keep, root, journal):
             target = future.result()
         except Exception as exc:
             count["failed"] += 1
-            print(t("Fehler bei {path}: {reason}", path=path, reason=exc))
+            print(t("✘ Fehlgeschlagen: {name} – {reason}", name=show_name(path, root), reason=exc))
             return
         backup = None if keep else unique_path(originals_folder(path, root))
         journal.record(action="convert", source=path, created=target, backup=backup)
@@ -221,9 +241,12 @@ def convert_all(ready, ffmpeg, ffprobe, quality, keep, root, journal):
             os.makedirs(os.path.dirname(backup), exist_ok=True)
             shutil.move(path, backup)
         count["done"] += 1
+        moved = t(" (das Original liegt jetzt in {path})", path=backup) if backup else ""
+        print(t("✔ Umgewandelt: {name} → {target}", name=show_name(path, root), target=target) + moved)
         job.detail(t("fertig: {path} ({seconds} s)", path=target, seconds=f"{time.monotonic() - begin:.1f}"), sub=True)
 
     queue, pending = list(ready), set()
+    cancelled = True
     with ThreadPoolExecutor(workers) as pool:
         try:
             job.step(0, len(ready), t("Nach MP3 umwandeln"))
@@ -238,6 +261,7 @@ def convert_all(ready, ffmpeg, ffprobe, quality, keep, root, journal):
                 for future in finished:
                     finish(future)
                 job.step(count["number"], len(ready), t("Nach MP3 umwandeln"))
+            cancelled = False
         except BaseException:
             # Beim Abbrechen laufende Dateien noch fertig machen und eintragen, keine halben Zustände
             pool.shutdown(wait=True, cancel_futures=True)
@@ -245,5 +269,8 @@ def convert_all(ready, ffmpeg, ffprobe, quality, keep, root, journal):
                 finish(future)
             raise
         finally:
-            print(t("Umgewandelt: {done}, fehlgeschlagen: {failed}.", done=count["done"], failed=count["failed"]))
+            if summary:
+                summary(count["done"], count["failed"], cancelled)
+            else:
+                print(t("Umgewandelt: {done}, fehlgeschlagen: {failed}.", done=count["done"], failed=count["failed"]))
     return count["done"], count["failed"]
