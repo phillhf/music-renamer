@@ -187,7 +187,9 @@ jobs:
           hdiutil attach dist/*.dmg -nobrowse -mountpoint /tmp/image
           "/tmp/image/Music Renamer.app/Contents/MacOS/Music Renamer" --selftest
           test -L /tmp/image/Applications
-          hdiutil detach /tmp/image
+          # Gleich nach dem Selbsttest ist das Image manchmal noch belegt ("Resource busy")
+          for i in 1 2 3 4 5; do hdiutil detach /tmp/image && break; sleep 3; done
+          if mount | grep -q /tmp/image; then hdiutil detach -force /tmp/image; fi
 
       - name: Selbst-Update probehalber
         run: |
