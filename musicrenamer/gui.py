@@ -615,8 +615,9 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
             if str(self.progress.cget("mode")) != "indeterminate":
                 self.progress.configure(mode="indeterminate")
                 self.progress.start(15)
+            # Ob noch ein Abschnitt folgt, weiß hier niemand; das Ende des Laufs meldet der Lauf selbst
             line = progress_line(done, total, text, None) if not total else \
-                t("{stage} fertig, der nächste Abschnitt wird vorbereitet …", stage=text)
+                t("{stage} fertig, einen Moment …", stage=text)
         else:
             if str(self.progress.cget("mode")) != "determinate":
                 self.progress.stop()
@@ -669,6 +670,8 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
                 self._offer_update(value)
             elif kind == "done":
                 value()
+            elif kind == "status":
+                self.progress_text.set(value)
             elif kind == "editor":
                 TagEditor(self, value)
             elif kind == "genres":
@@ -688,19 +691,26 @@ class App(tk.Tk, TkinterDnD.DnDWrapper):
         def runner():
             job.reset()
             self.events.put(("busy", True))
+            outcome = t("Fertig, der Lauf ist abgeschlossen.")
             with contextlib.redirect_stdout(QueueWriter(self.events, self.live)):
                 try:
                     work(*args, **kwargs)
                     if on_success and not self.review_cancelled:
                         self.events.put(("done", on_success))
                 except Cancelled:
+                    outcome = t("Abgebrochen.")
                     print(t("Abgebrochen. Bereits Erledigtes bleibt erhalten und lässt sich im Verlauf zurücknehmen."))
                 except SystemExit as exc:
                     if exc.code:
+                        outcome = t("Beendet, siehe Protokoll.")
                         print(exc.code)
                 except Exception as exc:
+                    outcome = t("Mit Fehler beendet, siehe Protokoll.")
                     print(t("Fehler: {reason}", reason=exc))
+            # Letzte Zeile im Live-Protokoll und in der Statuszeile: der Lauf ist wirklich vorbei
+            self.live.write(f"■ {outcome}")
             self.events.put(("busy", False))
+            self.events.put(("status", outcome))
         threading.Thread(target=runner, daemon=True).start()
 
     def _ask_review(self, title, columns, editable, rows):

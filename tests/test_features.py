@@ -789,6 +789,27 @@ class GenreMerging(Base):
         self.assertEqual(cli.genre_counts(self.tracks()), {"Dubstep": 1, "House": 2, "Rock": 1, "": 1})
 
 
+class LiveLogSize(unittest.TestCase):
+    def test_new_file_starts_during_a_run_and_one_old_one_stays(self):
+        from musicrenamer import livelog
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(livelog, "MAX_BYTES", 1000):
+            log = livelog.LiveLog(folder)
+            for number in range(200):
+                log.write(f"Zeile {number} " + "x" * 40)
+            log.close()
+            current, old = log.path, log.path + ".alt"
+            # Nie mehr als Grenze plus eine Zeile, zusammen höchstens etwa das Doppelte
+            self.assertLessEqual(os.path.getsize(current), 1100)
+            self.assertLessEqual(os.path.getsize(old), 1100)
+            with open(current, encoding="utf-8") as f:
+                self.assertIn("Zeile 199", f.read())
+            self.assertEqual(sorted(os.listdir(folder)), ["live-protokoll.txt", "live-protokoll.txt.alt"])
+
+    def test_limit_is_15_mb(self):
+        from musicrenamer import livelog
+        self.assertEqual(livelog.MAX_BYTES, 15 * 1024 * 1024)
+
+
 class NameBlocks(unittest.TestCase):
     """Bausteine für den Dateinamen: Zerlegen, Einfügen, Entfernen, Verschieben."""
 

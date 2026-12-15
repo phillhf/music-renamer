@@ -228,12 +228,25 @@ class Navigation(unittest.TestCase):
         self.assertEqual(save.call_args[0][1], {"house": "Rock"})
         self.assertEqual(sorted((t.path, g) for t, g in written), [("1.mp3", "Rock"), ("2.mp3", "Rock")])
 
+    def test_end_of_run_says_it_is_over(self):
+        def work(fail=None):
+            if fail:
+                raise fail
+        for fail, expected in ((None, "Fertig, der Lauf ist abgeschlossen."), (gui.Cancelled(), "Abgebrochen."),
+                               (ValueError("x"), "Mit Fehler beendet, siehe Protokoll.")):
+            self.app._run_background(work, fail)
+            self.wait(lambda: self.app.progress_text.get() == expected)
+            self.assertEqual(self.app.progress_text.get(), expected)
+            with open(self.app.live.path, encoding="utf-8") as f:
+                self.assertTrue(f.read().rstrip().endswith(f"■ {expected}"))
+
     def test_bar_keeps_moving_between_stages_and_live_log_follows(self):
         self.app._show_progress(5, 10, "Metadaten suchen", 30)
         self.assertEqual((str(self.app.progress.cget("mode")), self.app.progress["value"]), ("determinate", 50))
         self.app._show_progress(10, 10, "Metadaten suchen", None)
         self.assertEqual(str(self.app.progress.cget("mode")), "indeterminate")
-        self.assertIn("nächste Abschnitt", self.app.progress_text.get())
+        # Kein Versprechen eines nächsten Abschnitts: Vielleicht war es der letzte
+        self.assertEqual(self.app.progress_text.get(), "Metadaten suchen fertig, einen Moment …")
         self.app._show_progress(0, 0, "Alben zuordnen", None)
         self.assertEqual(self.app.progress_text.get(), "Alben zuordnen …")
         self.app._show_progress(1, 4, "Album-Angaben laden", None)

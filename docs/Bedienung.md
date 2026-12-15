@@ -405,7 +405,7 @@ Ein Schritt besteht aus mehreren Abschnitten, zum Beispiel bei Schritt 2: Ordner
 
 Zeilen mit `»` zeigen den Stand des Abschnitts, etwa alle zehn Sekunden. In den anderen Abschnitten steht dort, welcher Ordner durchsucht, welche Datei gelesen, verglichen, geschrieben oder verschoben wird.
 
-Du kannst es jederzeit öffnen und schließen, auch mitten im Lauf, das ändert am Lauf nichts. Unter Windows ist es ein PowerShell-Fenster, auf dem Mac das Terminal, unter Linux das Standard-Terminal. Alles steht auch in der Datei `live-protokoll.txt` im Datenordner. Wird sie größer als 20 MB, beginnt beim nächsten Start eine neue, die alte bleibt als `live-protokoll.txt.alt`.
+Du kannst es jederzeit öffnen und schließen, auch mitten im Lauf, das ändert am Lauf nichts. Unter Windows ist es ein PowerShell-Fenster, auf dem Mac das Terminal, unter Linux das Standard-Terminal. Alles steht auch in der Datei `live-protokoll.txt` im Datenordner. Wird sie größer als 15 MB, beginnt sofort eine neue, auch mitten in einem Lauf. Die vorige bleibt als `live-protokoll.txt.alt` erhalten, zusammen belegen beide also höchstens etwa 30 MB. Die letzte Zeile jedes Laufs beginnt mit ■ und sagt, ob er fertig, abgebrochen oder mit Fehler beendet ist.
 
 ## Berichte
 
