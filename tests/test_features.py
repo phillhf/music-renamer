@@ -186,6 +186,49 @@ class Albums(unittest.TestCase):
         albums.align_albums(matches)
         self.assertEqual(matches[0][1]["albumartist"], "Various Artists")
 
+    @staticmethod
+    def old_align(founds):
+        """Die frühere, langsame Fassung als Maßstab: Ergebnis muss gleich bleiben."""
+        remaining, aligned = list(founds), 0
+        while group := albums._best_group(remaining):
+            members = [(found, albums._entry(found, group)) for found in remaining if albums._entry(found, group)]
+            albums._assign(members, group)
+            aligned += len(members)
+            done = {id(found) for found, _ in members}
+            remaining = [found for found in remaining if id(found) not in done]
+        return aligned
+
+    def random_folder(self, rng, size, groups):
+        # Jedes Album hat seinen eigenen Rang: Bei völligem Gleichstand hing die Wahl der alten Fassung
+        # von der zufälligen Reihenfolge einer Menge ab, die neue entscheidet dann immer gleich
+        founds = []
+        for i in range(size):
+            chosen = rng.sample(range(groups), rng.randint(0, min(4, groups)))
+            releases = [release(f"g{g}", f"Album {g}", str(rng.randint(1, 12)), str(1960 + g % 50), rank=g)
+                        for g in chosen]
+            founds.append({"artist": f"A{rng.randint(0, 5)}", "album": "", "year": "", "track": "", "group": "",
+                           "releases": releases})
+        return founds
+
+    def test_same_result_as_before(self):
+        import copy
+        import random
+        rng = random.Random(7)
+        for size, groups in ((10, 3), (40, 8), (200, 30), (300, 300), (500, 60)):
+            founds = self.random_folder(rng, size, groups)
+            old, new = copy.deepcopy(founds), copy.deepcopy(founds)
+            self.assertEqual(albums._align_folder(new), self.old_align(old), (size, groups))
+            self.assertEqual(new, old, (size, groups))
+
+    def test_flat_collection_with_55000_tracks_takes_seconds(self):
+        import random
+        import time
+        founds = self.random_folder(random.Random(1), 55000, 40000)
+        matches = [(Namespace(path=os.path.join("flach", f"{i}.mp3")), found) for i, found in enumerate(founds)]
+        start = time.monotonic()
+        albums.align_albums(matches)
+        self.assertLess(time.monotonic() - start, 20)
+
     def test_folders_are_separate(self):
         matches = [self.match("x", "1.mp3", "A", release("g", "Album", "1")),
                    self.match("x", "2.mp3", "A", release("g", "Album", "2")),

@@ -81,7 +81,7 @@ EN = {
     "Klangerkennung: Fingerabdruck berechnen": "sound recognition: computing fingerprint",
     "Unverändert: {path}": "Unchanged: {path}",
     "Treffer: {artist} - {title} ({source}, {score} %)": "match: {artist} - {title} ({source}, {score} %)",
-    "Album-Ordner: {path}": "Album folder: {path}",
+    "Album-Ordner: {path} ({count} Titel)": "Album folder: {path} ({count} tracks)",
     "Gerade: {item}": "Now: {item}",
     "kein sicherer Treffer": "no reliable match",
     "Interpret oder Titel nicht erkennbar, die Suche über den Namen entfällt": "Artist or title not recognisable, no search by name",
